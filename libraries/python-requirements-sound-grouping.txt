@@ -1,0 +1,7 @@
+# Optional "smart regroup" of sounds. Its own Python 3.10 environment (folder earshot_venv beside the project).
+earshot==1.0.0
+torch==2.14.1
+transformers==5.20.2
+librosa==0.11.0
+scikit-learn==1.7.2
+numpy==2.2.6
