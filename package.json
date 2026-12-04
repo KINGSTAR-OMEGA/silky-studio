@@ -1,0 +1,29 @@
+{
+  "name": "silky-studio",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "editor": "vite --config editor/vite.config.ts --host 127.0.0.1",
+    "start": "remotion studio src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.290",
+    "@remotion/motion-blur": "4.0.290",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "remotion": "4.0.290",
+    "three": "0.175.0",
+    "@remotion/three": "4.0.290",
+    "@react-three/fiber": "9.1.2",
+    "@react-three/postprocessing": "3.0.4",
+    "postprocessing": "6.37.2"
+  },
+  "devDependencies": {
+    "@types/react": "19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "5.7.2",
+    "vite": "^5.4.11",
+    "@types/three": "0.175.0"
+  }
+}

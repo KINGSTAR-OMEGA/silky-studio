@@ -1,0 +1,20 @@
+node_modules/
+out/
+editor/data/
+src/live/registry.gen.ts
+src/live/entries/
+__pycache__/
+*.log
+.venv/
+.built-by-make_public_copy
+
+# your own media stays on your computer: only the example's and the starter files are tracked
+public/*
+!public/sfx/
+public/sfx/*
+!public/sfx/library.json
+!public/sfx/set_*.wav
+!public/live/
+public/live/*
+!public/live/_silence.wav
+!public/live/sample-cartoon/

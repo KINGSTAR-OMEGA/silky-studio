@@ -1,0 +1,407 @@
+{
+ "title": "Sample · live cartoon test (vertical)",
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "duration": 8.8,
+ "scenes": [
+  {
+   "t": 0.0,
+   "label": "Lane"
+  },
+  {
+   "t": 3.0,
+   "label": "Phone"
+  },
+  {
+   "t": 5.4,
+   "label": "End card"
+  }
+ ],
+ "captions": [
+  {
+   "t": 0.0,
+   "end": 3.0,
+   "text": "Live video test"
+  },
+  {
+   "t": 3.0,
+   "end": 5.4,
+   "text": "Playing live"
+  },
+  {
+   "t": 5.4,
+   "end": 8.8,
+   "text": "End card with typing"
+  }
+ ],
+ "words": [],
+ "sounds": [
+  {
+   "id": "live_sample-cartoon_arrive",
+   "src": "live/sample-cartoon/sfx/arrive.wav",
+   "type": "arrive",
+   "role": "video",
+   "lane": "ui",
+   "label": "Message bubble",
+   "pack_file": "starter/pop_01.wav",
+   "dur": 0.16,
+   "anchor": 0.00742,
+   "gain": 0.2528,
+   "set": "sig"
+  },
+  {
+   "id": "live_sample-cartoon_click",
+   "src": "live/sample-cartoon/sfx/click.wav",
+   "type": "click",
+   "role": "video",
+   "lane": "click",
+   "label": "Click",
+   "pack_file": "starter/click_00.wav",
+   "dur": 0.045,
+   "anchor": 0.00581,
+   "gain": 0.48371,
+   "set": "sig"
+  },
+  {
+   "id": "live_sample-cartoon_ding",
+   "src": "live/sample-cartoon/sfx/ding.wav",
+   "type": "ding",
+   "role": "video",
+   "lane": "ui",
+   "label": "Ding",
+   "pack_file": "starter/ding_soft_00.wav",
+   "dur": 0.9,
+   "anchor": 0.00942,
+   "gain": 0.15058,
+   "set": "sig"
+  },
+  {
+   "id": "live_sample-cartoon_key",
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "type": "key",
+   "role": "video",
+   "lane": "click",
+   "label": "Key tick",
+   "pack_file": "starter/key_00.wav",
+   "dur": 0.07,
+   "anchor": 0.00752,
+   "gain": 0.23186,
+   "set": "sig"
+  },
+  {
+   "id": "live_sample-cartoon_pop",
+   "src": "live/sample-cartoon/sfx/pop.wav",
+   "type": "pop",
+   "role": "video",
+   "lane": "ui",
+   "label": "Pop",
+   "pack_file": "starter/pop_00.wav",
+   "dur": 0.16,
+   "anchor": 0.00725,
+   "gain": 0.28318,
+   "set": "sig"
+  },
+  {
+   "id": "live_sample-cartoon_whoosh",
+   "src": "live/sample-cartoon/sfx/whoosh.wav",
+   "type": "whoosh",
+   "role": "video",
+   "lane": "whoosh",
+   "label": "Whoosh",
+   "pack_file": "starter/whoosh_s_00.wav",
+   "dur": 0.2768,
+   "anchor": 0.17567,
+   "gain": 0.11961,
+   "set": "sig"
+  }
+ ],
+ "groups": [
+  {
+   "id": "whoosh",
+   "name": "Whoosh",
+   "color": "#5b8def"
+  },
+  {
+   "id": "ui",
+   "name": "Taps & dings",
+   "color": "#a97bff"
+  },
+  {
+   "id": "click",
+   "name": "Clicks & keys",
+   "color": "#2bb673"
+  },
+  {
+   "id": "hit",
+   "name": "Hits & risers",
+   "color": "#ff8a4c"
+  },
+  {
+   "id": "bg",
+   "name": "Background",
+   "color": "#b5c26a"
+  }
+ ],
+ "voice": null,
+ "music": null,
+ "sfx": [
+  {
+   "id": "title-pop",
+   "t": 0.1,
+   "src": "live/sample-cartoon/sfx/pop.wav",
+   "anchor": 0.00725,
+   "dur": 0.16,
+   "gain": 0.28318,
+   "rate": 1.0,
+   "lane": "ui",
+   "label": "Pop"
+  },
+  {
+   "id": "kid-bubble",
+   "t": 1.0,
+   "src": "live/sample-cartoon/sfx/arrive.wav",
+   "anchor": 0.0074167,
+   "dur": 0.16,
+   "gain": 0.23826,
+   "rate": 1.0,
+   "lane": "ui",
+   "label": "Message bubble",
+   "pan": 0.3
+  },
+  {
+   "id": "uncle-heart",
+   "t": 1.75,
+   "src": "live/sample-cartoon/sfx/pop.wav",
+   "anchor": 0.0076,
+   "dur": 0.16,
+   "gain": 0.17867,
+   "rate": 1.14,
+   "lane": "ui",
+   "label": "Pop",
+   "pan": -0.35
+  },
+  {
+   "id": "to-phone",
+   "t": 3.0,
+   "src": "live/sample-cartoon/sfx/whoosh.wav",
+   "anchor": 0.1756667,
+   "dur": 0.2768,
+   "gain": 0.11274,
+   "rate": 1.0,
+   "lane": "whoosh",
+   "label": "Whoosh"
+  },
+  {
+   "id": "phone-bubble",
+   "t": 3.7,
+   "src": "live/sample-cartoon/sfx/arrive.wav",
+   "anchor": 0.0077071,
+   "dur": 0.16,
+   "gain": 0.26734,
+   "rate": 1.06,
+   "lane": "ui",
+   "label": "Message bubble",
+   "pan": -0.2
+  },
+  {
+   "id": "phone-spark",
+   "t": 4.5,
+   "src": "live/sample-cartoon/sfx/ding.wav",
+   "anchor": 0.0094167,
+   "dur": 0.9,
+   "gain": 0.15924,
+   "rate": 1.0,
+   "lane": "ui",
+   "label": "Ding",
+   "pan": 0.2
+  },
+  {
+   "id": "to-end",
+   "t": 5.4,
+   "src": "live/sample-cartoon/sfx/whoosh.wav",
+   "anchor": 0.1757,
+   "dur": 0.2768,
+   "gain": 0.12649,
+   "rate": 1.05,
+   "lane": "whoosh",
+   "label": "Whoosh"
+  },
+  {
+   "id": "card",
+   "t": 5.75,
+   "src": "live/sample-cartoon/sfx/pop.wav",
+   "anchor": 0.0072,
+   "dur": 0.16,
+   "gain": 0.31773,
+   "rate": 0.9,
+   "lane": "ui",
+   "label": "Pop"
+  },
+  {
+   "id": "type-00",
+   "t": 6.3,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0069,
+   "dur": 0.07,
+   "gain": 0.21638,
+   "rate": 0.96,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-01",
+   "t": 6.4,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.007345,
+   "dur": 0.07,
+   "gain": 0.23186,
+   "rate": 1.04,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-02",
+   "t": 6.5,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0075208,
+   "dur": 0.07,
+   "gain": 0.24844,
+   "rate": 1.0,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-03",
+   "t": 6.6,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0069,
+   "dur": 0.07,
+   "gain": 0.21638,
+   "rate": 0.96,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-04",
+   "t": 6.7,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.007345,
+   "dur": 0.07,
+   "gain": 0.23186,
+   "rate": 1.04,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-05",
+   "t": 6.8,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0075208,
+   "dur": 0.07,
+   "gain": 0.24844,
+   "rate": 1.0,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-06",
+   "t": 6.9,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0069,
+   "dur": 0.07,
+   "gain": 0.21638,
+   "rate": 0.96,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-07",
+   "t": 7.0,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.007345,
+   "dur": 0.07,
+   "gain": 0.23186,
+   "rate": 1.04,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-08",
+   "t": 7.1,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0075208,
+   "dur": 0.07,
+   "gain": 0.24844,
+   "rate": 1.0,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-09",
+   "t": 7.2,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0069,
+   "dur": 0.07,
+   "gain": 0.21638,
+   "rate": 0.96,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-10",
+   "t": 7.3,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.007345,
+   "dur": 0.07,
+   "gain": 0.23186,
+   "rate": 1.04,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-11",
+   "t": 7.4,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0075208,
+   "dur": 0.07,
+   "gain": 0.24844,
+   "rate": 1.0,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "type-12",
+   "t": 7.5,
+   "src": "live/sample-cartoon/sfx/key.wav",
+   "anchor": 0.0069,
+   "dur": 0.07,
+   "gain": 0.21638,
+   "rate": 0.96,
+   "lane": "click",
+   "label": "Key tick"
+  },
+  {
+   "id": "send",
+   "t": 7.9,
+   "src": "live/sample-cartoon/sfx/click.wav",
+   "anchor": 0.0058125,
+   "dur": 0.045,
+   "gain": 0.48371,
+   "rate": 1.0,
+   "lane": "click",
+   "label": "Click"
+  },
+  {
+   "id": "sent",
+   "t": 8.08,
+   "src": "live/sample-cartoon/sfx/ding.wav",
+   "anchor": 0.0101823,
+   "dur": 0.9,
+   "gain": 0.14193,
+   "rate": 1.15,
+   "lane": "ui",
+   "label": "Ding"
+  }
+ ]
+}
