@@ -20,7 +20,10 @@ pip install -r libraries/python-requirements-sound-grouping.txt
 | Python | 3.12.6 | sound tools |
 | FFmpeg (with ffprobe) | 8.0.1 (gyan.dev full build) | joins picture and sound |
 | Google Chrome | 158.0.8127.89 | draws the video frames |
-| Windows 11 with PowerShell | - | desktop launcher and "open folder" |
+| Windows 11 with PowerShell | - | desktop launcher and "open folder" (Windows only) |
+
+On a Mac, PowerShell is not needed. The steps are in [../README.md](../README.md#on-a-mac); there it was tried with Node
+22.22.2, Python 3.12.12, FFmpeg 8.1 and Chrome 158.
 
 ## JavaScript libraries (chosen by us)
 | Library | Version | What it does | When | Licence |

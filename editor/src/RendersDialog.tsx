@@ -13,6 +13,8 @@ const ago = (ms: number) => {
 };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const url = (n: string) => "/api/render-file?name=" + encodeURIComponent(n);
+const MAC = /Mac/i.test(navigator.platform);
+const PASTE = MAC ? "Cmd+V" : "Ctrl+V";
 const MIME: Record<string, string> = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", gif: "image/gif", png: "image/png", jpg: "image/jpeg" };
 /** DRAG OUT OF THE APP: Chrome / Edge accept a 'DownloadURL' drag, so dropping on the Desktop, an Explorer folder, the YouTube upload page or a chat copies the real file there */
 const dragOut = (e: React.DragEvent, name: string) => {
@@ -44,15 +46,15 @@ export const RendersDialog: React.FC<{ onClose: () => void; highlight?: string }
     await fetch("/api/renders/delete", { method: "POST", body: JSON.stringify({ name: f.name }) });
     if (sel === f.name) setSel(null); await load();
   };
-  const copyFile = async (f: RFile) => { try { const r = (await (await fetch("/api/renders/copy", { method: "POST", body: JSON.stringify({ name: f.name }) })).json()) as { ok?: boolean }; setMsg(r.ok ? "File copied: press Ctrl+V in a folder, the YouTube upload page or a chat." : "Could not copy the file."); } catch { setMsg("The editor server is not reachable."); } };
-  const copy = async (f: RFile) => { try { await navigator.clipboard.writeText(dir + "\\" + f.name); setMsg("Path copied."); } catch { setMsg(dir + "\\" + f.name); } };
+  const copyFile = async (f: RFile) => { try { const r = (await (await fetch("/api/renders/copy", { method: "POST", body: JSON.stringify({ name: f.name }) })).json()) as { ok?: boolean }; setMsg(r.ok ? `File copied: press ${PASTE} in a folder, the YouTube upload page or a chat.` : "Could not copy the file."); } catch { setMsg("The editor server is not reachable."); } };
+  const copy = async (f: RFile) => { const full = dir + (dir.includes("\\") ? "\\" : "/") + f.name; try { await navigator.clipboard.writeText(full); setMsg("Path copied."); } catch { setMsg(full); } };
   const setM = (n: string, m: Meta) => setMeta((x) => ({ ...x, [n]: { ...x[n], ...m } }));
   const counts = { video: (files ?? []).filter((f) => f.kind === "video").length, image: (files ?? []).filter((f) => f.kind === "image").length };
 
   return createPortal(
     <div className="gdlg-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="gdlg rn" role="dialog" aria-label="Renders">
-        <div className="gdlg-head"><b>Renders</b><span className="dimtxt">{counts.video} video{counts.video === 1 ? "" : "s"} · {counts.image} picture{counts.image === 1 ? "" : "s"} in <code>{dir || "…"}</code></span><span className="sp" /><button className="tb" onClick={() => reveal()} title="Open the folder in Windows Explorer (reuses the window and brings it to the front)">Open folder</button><button className="tb" onClick={onClose}>Close ✕</button></div>
+        <div className="gdlg-head"><b>Renders</b><span className="dimtxt">{counts.video} video{counts.video === 1 ? "" : "s"} · {counts.image} picture{counts.image === 1 ? "" : "s"} in <code>{dir || "…"}</code></span><span className="sp" /><button className="tb" onClick={() => reveal()} title={MAC ? "Open the folder in Finder" : "Open the folder in Windows Explorer (reuses the window and brings it to the front)"}>Open folder</button><button className="tb" onClick={onClose}>Close ✕</button></div>
         <div className={"rn-body" + (cur ? " has-player" : "")}>
           <div className="rn-left">
             <div className="gd-tools">
@@ -89,7 +91,7 @@ export const RendersDialog: React.FC<{ onClose: () => void; highlight?: string }
               </div>
               <div className="rn-det"><b>{cur.name}</b>
                 <small>{mb(cur.size)}{meta[cur.name]?.w ? ` · ${meta[cur.name].w}×${meta[cur.name].h}` : ""}{meta[cur.name]?.dur ? ` · ${clock(meta[cur.name].dur!)}` : ""} · {new Date(cur.mtime).toLocaleString()}</small></div>
-              <div className="rn-acts"><button className="chip accent" onClick={() => reveal(cur.name)}>Show in folder</button><button className="chip" onClick={() => void copyFile(cur)} title="Puts the file itself on the clipboard: Ctrl+V pastes it anywhere">Copy file</button><button className="chip" onClick={() => void copy(cur)}>Copy path</button><span className="sp" /><button className="chip del" onClick={() => void del(cur)}>Delete</button></div>
+              <div className="rn-acts"><button className="chip accent" onClick={() => reveal(cur.name)}>Show in folder</button><button className="chip" onClick={() => void copyFile(cur)} title={`Puts the file itself on the clipboard: ${PASTE} pastes it anywhere`}>Copy file</button><button className="chip" onClick={() => void copy(cur)}>Copy path</button><span className="sp" /><button className="chip del" onClick={() => void del(cur)}>Delete</button></div>
             </aside>
           )}
         </div>

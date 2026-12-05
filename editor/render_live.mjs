@@ -5,6 +5,7 @@
 // Same render settings as the cartoon reels were made with (Chrome, ANGLE graphics, JPEG 95, BT.709). The video is rendered in
 // parts of 150 frames with retries, because one failed 3D frame must not throw away an hour of work.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -15,7 +16,8 @@ const [mode, id, out, ...rest] = process.argv.slice(2);
 const opt = (name, def) => { const i = rest.indexOf("--" + name); return i >= 0 ? Number(rest[i + 1]) : def; };
 if (!["video", "still", "thumbs"].includes(mode) || !/^[a-z0-9][a-z0-9-]*$/.test(id ?? "") || !out) { console.error("usage: node render_live.mjs video|still|thumbs <id> <out>"); process.exit(2); }
 
-const tmpRoot = process.env.REMOTION_TMP || path.join(path.parse(pilot).root, "remotion-tmp");
+// temporary files: Windows keeps them at the top of the drive (short paths); Mac / Linux use the system temporary folder
+const tmpRoot = process.env.REMOTION_TMP || (process.platform === "win32" ? path.join(path.parse(pilot).root, "remotion-tmp") : path.join(os.tmpdir(), "silky-remotion-tmp"));
 process.env.TEMP = process.env.TMP = tmpRoot;
 fs.mkdirSync(tmpRoot, { recursive: true });
 const { bundle } = await import("@remotion/bundler");
@@ -42,7 +44,8 @@ const liveAssets = path.join(pilot, "public", "live");
 fs.mkdirSync(path.join(pub, "live"), { recursive: true });
 if (fs.existsSync(liveAssets)) for (const e of fs.readdirSync(liveAssets, { withFileTypes: true })) if (e.name === id || e.name.startsWith("_")) fs.cpSync(path.join(liveAssets, e.name), path.join(pub, "live", e.name), { recursive: true });
 
-const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find((p) => fs.existsSync(p));
+const MAC_CHROME = "Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const chrome = [process.env.SILKY_CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe", "/" + MAC_CHROME, path.join(os.homedir(), MAC_CHROME)].find((p) => p && fs.existsSync(p));
 const browserExecutable = chrome ?? null;
 const chromiumOptions = { gl: "angle" };
 const t0 = Date.now();
@@ -93,7 +96,8 @@ if (mode === "still") {
   fs.mkdirSync(partDir, { recursive: true });
   const parts = [];
   let doneBefore = 0;
-  const count = (f) => Number(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", f], { encoding: "utf8" }).stdout.trim() || 0);
+  // parseInt, not Number: on a Mac the picture carries a colour profile and ffprobe then prints "75," instead of "75"
+  const count = (f) => parseInt(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", f], { encoding: "utf8" }).stdout, 10) || 0;
   for (let a = first; a <= last; a += PART) {
     const b = Math.min(last, a + PART - 1);
     const file = path.join(partDir, `p_${String(a).padStart(6, "0")}.mp4`);

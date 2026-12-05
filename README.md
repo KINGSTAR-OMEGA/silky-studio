@@ -8,6 +8,8 @@ rendering it, place and adjust every sound on a timeline, then render once at th
 - **Screen-style videos:** windows on a board with a 3D camera, a frame editor and a graph editor.
 - **Render:** from the editor, with test frames, part renders and a list of finished files.
 
+On a Mac, skip the next three parts and follow [On a Mac](#on-a-mac).
+
 ## Requirements (Windows)
 | Program | Version it was built with |
 |---|---|
@@ -17,7 +19,7 @@ rendering it, place and adjust every sound on a timeline, then render once at th
 | [Google Chrome](https://www.google.com/chrome) | recent |
 | [Git](https://git-scm.com) (or use "Download ZIP") | recent |
 
-## Install
+## Install (Windows)
 ```
 git clone <address of this repository> silky-studio
 cd silky-studio
@@ -25,12 +27,48 @@ npm install
 python -m pip install -r libraries/python-requirements.txt
 ```
 
-## Start
+## Start (Windows)
 ```
 npm run editor
 ```
 Then open http://127.0.0.1:5180. Or double-click `app\Silky Studio.vbs`: Silky Studio opens in its own window and shuts
 down when you close it. For a desktop icon, make a shortcut to that file and give it the icon `app\silky.ico`.
+
+## On a Mac
+
+### 1. Programs
+Install [Homebrew](https://brew.sh) and [Google Chrome](https://www.google.com/chrome), then in Terminal:
+```
+brew install git node@22 python@3.12 ffmpeg
+```
+
+### 2. Silky Studio and its libraries
+```
+git clone <address of this repository> silky-studio
+cd silky-studio
+export PATH="$(brew --prefix node@22)/bin:$PATH"
+npm install
+"$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
+.venv/bin/python -m pip install -r libraries/python-requirements.txt
+```
+The Python libraries go into `.venv` inside the project. Silky Studio finds them there by itself.
+
+### 3. Start
+Double-click `app/Silky Studio.command`. A Terminal window opens, and Silky Studio opens in its own window. Closing
+that window stops it. For a shortcut on the Desktop, run this in the project folder:
+```
+ln -s "$PWD/app/Silky Studio.command" "$HOME/Desktop/Silky Studio.command"
+```
+Without the launcher: run `export PATH="$(brew --prefix node@22)/bin:$PATH"`, then `npm run editor`, and open
+http://127.0.0.1:5180.
+
+### If something differs
+- **Used "Download ZIP" instead of `git clone`:** macOS may refuse to open the launcher. Open System Settings,
+  Privacy & Security, and choose **Open Anyway**. If it says you have no permission, run
+  `chmod +x "app/Silky Studio.command"`.
+- **A guide says `python`:** use `.venv/bin/python` in the project folder (from `live/<video>/`: `../../.venv/bin/python`).
+- **Text looks different:** the videos ask for Segoe UI, a Windows font. A Mac uses Arial or its own system font.
+- **Keys:** where the editor says Ctrl, Cmd works too.
 
 ## First look
 The first start opens a short example, a 9 second cartoon test. Press Space to play it. Its sounds, and the starter
@@ -40,7 +78,11 @@ sounds in the list, are made by code and free to use. Add your own with **My sou
 See [live/README.md](live/README.md). A new video is written as code; the editor is for watching, sound and rendering.
 
 ## Good to know
-- Windows only so far. macOS and Linux have not been tried and some parts are written for Windows.
+- Built on Windows. Also works on a Mac (tried on one Apple-chip Mac with macOS 26; Intel Macs have not been tried).
+  Linux has not been tried.
+- **Known problem on a Mac, not fixed yet:** a rendered live video can contain a few broken frames, where the top of the
+  picture repeats down the screen. Watch the finished file before you use it. If you see it, delete the folder
+  `out/_live_cache` (otherwise the same picture is used again) and render once more.
 - Your projects are saved in `editor/data/` and your files in `public/`; both stay on your computer (git ignores them).
 - Some video code in `src/` belongs to the author's own tutorial; its recordings and voice are not included.
 - Optional "Smart regroup" needs an extra tool, see [libraries/README.md](libraries/README.md).

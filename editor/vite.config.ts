@@ -30,21 +30,41 @@ const MIME: Record<string, string> = { ".wav": "audio/wav", ".mp3": "audio/mpeg"
 const userDir = process.env.SILKY_USERLIB ?? path.join(pilot, "public", "sfx", "user");
 const userLibFile = path.join(userDir, "library.json");
 const readUserLib = (): any[] => { try { return JSON.parse(fs.readFileSync(userLibFile, "utf8")); } catch { return []; } };
+const isWin = process.platform === "win32";
+/** an argument for a program started with `shell: isWin`: Windows needs the quotes, Mac / Linux gets the text as it is
+ *  (without a shell the quote marks would become part of the file name) */
+const arg = (s: string) => (isWin ? '"' + s.replace(/"/g, "") + '"' : s);
+/** start a program with arguments: Windows through the shell (quoted), Mac / Linux directly */
+const launch = (exe: string, args: string[]) =>
+  isWin ? spawn([exe, ...args].map(arg).join(" "), { cwd: pilot, shell: true, windowsHide: true }) : spawn(exe, args, { cwd: pilot });
+/** stop a program and everything it started */
+const killTree = (pid: number) => {
+  if (isWin) { spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { windowsHide: true }); return; }
+  const rows = (spawnSync("ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" }).stdout ?? "").trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
+  const all = [pid];
+  for (let i = 0; i < all.length; i++) for (const [p, parent] of rows) if (parent === all[i]) all.push(p);
+  // force, like taskkill /F: the renderer catches the polite SIGTERM, closes only its browser and then retries the part
+  for (const p of all) try { process.kill(p, "SIGKILL"); } catch { /* already gone */ } // parents first, so nothing is restarted
+};
+/** Mac: puts the FILE (not its name) on the clipboard, so Cmd+V pastes it into Finder, an upload page or a chat */
+const MAC_COPY_FILE = 'ObjC.import("AppKit"); function run(argv) { const pb = $.NSPasteboard.generalPasteboard; pb.clearContents; return pb.writeObjects($([$.NSURL.fileURLWithPath(argv[0])])); }';
 let pyCache: string | null = null;
+/** Silky's own Python environment on a Mac: `.venv` inside the project (see README), or `silky_venv` two folders above it */
+const VENV_PYS = [path.join(pilot, ".venv", "bin", "python3"), path.resolve(pilot, "..", "..", "silky_venv", "bin", "python3")];
 /** a python that has numpy + scipy (the plain `python` on PATH can be the Windows Store stub) */
 const pickPython = (): string => {
   if (pyCache) return pyCache;
-  const cands = [process.env.SILKY_PYTHON, "python", String.raw`C:\Python311\python.exe`, path.join(os.homedir(), "AppData", "Local", "Programs", "Python", "Python312", "python.exe"), "py", "python3"].filter(Boolean) as string[];
+  const cands = (isWin
+    ? [process.env.SILKY_PYTHON, "python", String.raw`C:\Python311\python.exe`, path.join(os.homedir(), "AppData", "Local", "Programs", "Python", "Python312", "python.exe"), "py", "python3"]
+    : [process.env.SILKY_PYTHON, ...VENV_PYS, "python3", "python"]).filter(Boolean) as string[];
   for (const c of cands) {
     try { if (spawnSync(c, ["-c", "import numpy, scipy"], { timeout: 20000 }).status === 0) return (pyCache = c); } catch { /* try the next */ }
   }
-  return (pyCache = "python");
+  return (pyCache = isWin ? "python" : "python3");
 };
 const analyze = (file: string, id: string, label: string, origin?: string) =>
   new Promise<any>((resolve, reject) => {
-    const q = (s: string) => '"' + s.replace(/"/g, "") + '"';
-    const cmd = [pickPython(), path.join(here, "analyze_sound.py"), file, userDir, id, label, ...(origin ? [origin] : [])].map(q).join(" ");
-    const c = spawn(cmd, { cwd: pilot, shell: true, windowsHide: true }); // same way the audio export is started (it works with this server's environment)
+    const c = launch(pickPython(), [path.join(here, "analyze_sound.py"), file, userDir, id, label, ...(origin ? [origin] : [])]);
     c.on("error", (e) => reject(e));
     let out = "", err = "";
     c.stdout.on("data", (d) => (out += d)); c.stderr.on("data", (d) => (err += d));
@@ -59,11 +79,10 @@ const addSound = async (file: string, id: string, label: string, origin: string 
   catch (e) { if (!was) fs.rmSync(wav, { force: true }); throw e; }
 };
 
-/** run a script, return the last stdout line parsed as json (started through the shell like the audio export; args quoted) */
+/** run a script, return the last stdout line parsed as json */
 const runJson = (exe: string, args: string[]) =>
   new Promise<any>((resolve, reject) => {
-    const q = (s: string) => '"' + s.replace(/"/g, "") + '"';
-    const c = spawn([exe, ...args].map(q).join(" "), { cwd: pilot, shell: true, windowsHide: true });
+    const c = launch(exe, args);
     let out = "", err = "";
     c.stdout.on("data", (d) => (out += d)); c.stderr.on("data", (d) => (err += d));
     c.on("error", reject);
@@ -83,6 +102,7 @@ const silkyApi = (): Plugin => {
       const c = spawn(cmd, args, { cwd, shell: process.platform === "win32" });
       const feed = (d: Buffer) => d.toString().replace(/\x1b\[[0-9;]*m/g, "").split(/[\r\n]+/).filter(Boolean).forEach(onLine);
       c.stdout.on("data", feed); c.stderr.on("data", feed);
+      c.on("error", (e) => onLine(`could not start ${cmd}: ${e.message} (is it installed?)`)); // without this a missing program stops Silky
       c.on("close", (code) => resolve(code ?? 1));
       if (job) job.child = c;
     });
@@ -109,11 +129,12 @@ const silkyApi = (): Plugin => {
     thumbBusy = id; fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(pfile(id), snap);
     const proj = JSON.parse(fs.readFileSync(snap, "utf8"));
     const c = proj.live // a live video: its code draws the 8 pictures
-      ? spawn("node", [`"${path.join(here, "render_live.mjs")}"`, "thumbs", String(proj.live.id).replace(/[^a-z0-9-]/g, ""), `"${dir}"`], { cwd: pilot, shell: process.platform === "win32", windowsHide: true })
+      ? spawn("node", [arg(path.join(here, "render_live.mjs")), "thumbs", String(proj.live.id).replace(/[^a-z0-9-]/g, ""), arg(dir)], { cwd: pilot, shell: isWin, windowsHide: true })
       : proj.picture // a finished video: its pictures are simply cut out of the file (8 evenly spaced frames)
-      ? spawn("ffmpeg", ["-y", "-v", "error", "-ss", (proj.duration / 16).toFixed(3), "-i", `"${path.join(pilot, "public", proj.picture.src)}"`, "-vf", `fps=8/${proj.duration},scale=360:-2`, "-frames:v", "8", "-start_number", "0", "-q:v", "4", `"${path.join(dir, "%d.jpg")}"`], { cwd: pilot, shell: process.platform === "win32", windowsHide: true })
-      : spawn("node", [`"${path.join(here, "thumbs.mjs")}"`, `"${snap}"`, `"${dir}"`, "8"], { cwd: pilot, shell: process.platform === "win32", windowsHide: true });
+      ? spawn("ffmpeg", ["-y", "-v", "error", "-ss", (proj.duration / 16).toFixed(3), "-i", arg(path.join(pilot, "public", proj.picture.src)), "-vf", `fps=8/${proj.duration},scale=360:-2`, "-frames:v", "8", "-start_number", "0", "-q:v", "4", arg(path.join(dir, "%d.jpg"))], { cwd: pilot, shell: isWin, windowsHide: true })
+      : spawn("node", [arg(path.join(here, "thumbs.mjs")), arg(snap), arg(dir), "8"], { cwd: pilot, shell: isWin, windowsHide: true });
     c.stdout.on("data", () => undefined); c.stderr.on("data", () => undefined);
+    c.on("error", (e) => console.warn("[preview pictures] " + e.message)); // 'close' follows and marks them as failed
     c.on("close", (code) => {
       thumbBusy = null; try { fs.rmSync(snap); } catch { /* gone */ }
       if (code === 0 && proj.picture && !proj.live) fs.writeFileSync(path.join(dir, "done.json"), JSON.stringify({ n: 8, at: Date.now() }));
@@ -140,6 +161,8 @@ const silkyApi = (): Plugin => {
         try {
           const [pathname, qs] = url.split("?");
           const pid = cleanId(new URLSearchParams(qs ?? "").get("id") ?? "main");
+          // how many editor pages are open: the Mac launcher stops the server when its window is gone
+          if (pathname === "/api/pages" && req.method === "GET") return json({ open: server.ws.clients.size });
           if (pathname === "/api/project" && req.method === "GET") {
             if (!fs.existsSync(pfile(pid))) return json(null);
             return json(JSON.parse(fs.readFileSync(pfile(pid), "utf8")));
@@ -261,7 +284,7 @@ const silkyApi = (): Plugin => {
               let d: any; try { d = (readDesign(pilot, vid) as any).design; } catch (e) { return json({ error: String((e as Error).message ?? e) }, 400); }
               const lfps: number = d.fps, ltotal = Math.round(d.duration * lfps);
               const ls = [0.25, 0.5, 1].find((v) => Math.abs(v - scale) < 1e-6) ?? 1;
-              const script = `"${path.join(here, "render_live.mjs")}"`, q = (s: string) => `"${s}"`;
+              const script = arg(path.join(here, "render_live.mjs")), q = arg;
               const read = (l: string) => { const m = l.match(/Rendered (\d+)\/(\d+)/); if (m) job!.progress = (Number(m[1]) / Number(m[2])) * 0.97; job!.log.push(l); };
               if (o.still !== undefined) {
                 const fr = Math.min(ltotal - 1, Math.max(0, Math.round(Number(o.still))));
@@ -279,7 +302,8 @@ const silkyApi = (): Plugin => {
               const finalMp4 = fresh(path.join(outDir, `silky_${tag}_${stamp}.mp4`));
               const cache = path.join(outDir, "_live_cache", vid);
               const silent = path.join(cache, `${sourceHash(pilot, vid)}_s${Math.round(ls * 100)}_c${quality}_${f0}-${f1}.mp4`);
-              const frameCount = (f: string) => (fs.existsSync(f) ? Number(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", f], { encoding: "utf8", windowsHide: true }).stdout?.trim() || 0) : 0);
+              // parseInt, not Number: on a Mac the picture carries a colour profile and ffprobe then prints "75," instead of "75"
+              const frameCount = (f: string) => (fs.existsSync(f) ? parseInt(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", f], { encoding: "utf8", windowsHide: true }).stdout ?? "", 10) || 0 : 0);
               const watchF = (l: string) => { const m = l.match(/time=(\d+):(\d+):([\d.]+)/); if (m) job!.progress = Math.min(1, (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) / len); job!.log.push(l); };
               (async () => {
                 const fail = () => { if (job!.status !== "cancelled") job!.status = "failed"; };
@@ -429,8 +453,12 @@ const silkyApi = (): Plugin => {
             if (m) { const start = m[1] ? Number(m[1]) : 0, end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1; res.statusCode = 206; res.setHeader("content-range", `bytes ${start}-${end}/${size}`); res.setHeader("content-length", end - start + 1); return fs.createReadStream(f, { start, end }).pipe(res); }
             res.setHeader("content-length", size); return fs.createReadStream(f).pipe(res);
           }
-          if (u.pathname === "/api/renders/reveal" && req.method === "POST") { // show the file (or the whole folder) in Windows Explorer
+          if (u.pathname === "/api/renders/reveal" && req.method === "POST") { // show the file (or the whole folder) in Explorer / Finder
             const { name } = JSON.parse((await body(req)) || "{}"); const f = name ? renderPath(name) : null;
+            if (!isWin) { // Mac: Finder comes to the front with the file selected
+              fs.mkdirSync(outAbs, { recursive: true });
+              return json({ ok: spawnSync("open", f ? ["-R", f] : [outAbs]).status === 0 });
+            }
             // reveal.ps1 reuses an open Explorer window for the folder and brings it to the FRONT (a plain spawn opened new windows behind the app)
             // one reveal at a time: a click while the previous one is still running replaces it (clicks used to pile up and fight over the window)
             try { if ((globalThis as any).__revealProc?.pid) spawn("taskkill", ["/PID", String((globalThis as any).__revealProc.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }); } catch {}
@@ -438,9 +466,11 @@ const silkyApi = (): Plugin => {
             (globalThis as any).__revealProc = rp; rp.on("exit", () => { if ((globalThis as any).__revealProc === rp) (globalThis as any).__revealProc = null; }); 
             return json({ ok: true });
           }
-          if (u.pathname === "/api/renders/copy" && req.method === "POST") { // put the FILE on the Windows clipboard: Ctrl+V pastes it into Explorer, the YouTube upload page, a chat...
+          if (u.pathname === "/api/renders/copy" && req.method === "POST") { // put the FILE on the clipboard: Ctrl+V / Cmd+V pastes it into a folder, the YouTube upload page, a chat...
             const { name } = JSON.parse((await body(req)) || "{}"); const f = renderPath(name); if (!f) return json({ error: "not found" }, 404);
-            const r = spawnSync("powershell.exe", ["-NoProfile", "-Command", `Set-Clipboard -Path '${f.replace(/'/g, "''")}'`], { windowsHide: true });
+            const r = isWin
+              ? spawnSync("powershell.exe", ["-NoProfile", "-Command", `Set-Clipboard -Path '${f.replace(/'/g, "''")}'`], { windowsHide: true })
+              : spawnSync("osascript", ["-l", "JavaScript", "-e", MAC_COPY_FILE, f]);
             return json({ ok: r.status === 0 });
           }
           if (u.pathname === "/api/renders/delete" && req.method === "POST") { // never erased: moved to out/_deleted
@@ -479,7 +509,7 @@ const silkyApi = (): Plugin => {
           }
           if (url === "/api/cancel" && req.method === "POST") { // the whole process tree: killing only the shell left the render running
             if (job) job.status = "cancelled";
-            const c = job?.child; if (c?.pid) { if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(c.pid), "/T", "/F"], { windowsHide: true }); else c.kill(); }
+            const c = job?.child; if (c?.pid) killTree(c.pid);
             return json({ ok: true });
           }
         } catch (e) { return json({ error: String(e) }, 500); }

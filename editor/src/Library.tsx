@@ -79,7 +79,7 @@ export const Library: React.FC = () => {
   };
   useEffect(() => { if (source === "browse" && !folder) go(pathText); }, [source]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveFolder = () => { if (!folder) return; const s = [folder.path, ...saved.filter((x) => x !== folder.path)].slice(0, 8); setSaved(s); try { localStorage.setItem("silky.folders", JSON.stringify(s)); } catch { /* private mode */ } };
-  const sep = (p: string) => (p.endsWith("\\") || p.endsWith("/") ? p : p + "\\");
+  const sep = (p: string) => (p.endsWith("\\") || p.endsWith("/") ? p : p + (p.includes("\\") ? "\\" : "/")); // the folder's own kind of slash
 
   const useFile = async (name: string, how: "replace" | "add") => {
     if (!folder) return;
@@ -91,7 +91,7 @@ export const Library: React.FC = () => {
   };
 
   const FileRow = ({ f }: { f: { name: string; size: number } }) => (
-    <div key={f.name} className="lib-row" title={`${folder?.path}\\${f.name}\n${(f.size / 1024).toFixed(0)} KB`}>
+    <div key={f.name} className="lib-row" title={`${folder ? sep(folder.path) : ""}${f.name}\n${(f.size / 1024).toFixed(0)} KB`}>
       <button className="play" title="Listen" onClick={() => previewFile(fileUrl(sep(folder!.path) + f.name))}>▶</button>
       <span className="nm">{clean(f.name)}</span>
       <small className="du">{f.size > 1e6 ? (f.size / 1e6).toFixed(1) + "M" : Math.round(f.size / 1024) + "K"}</small>
@@ -199,7 +199,7 @@ export const Library: React.FC = () => {
           {source === "browse" && (
             <div className="lib-list">
               <div className="pathbar">
-                <input value={pathText} onChange={(e) => setPathText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(pathText); }} placeholder="Folder path, e.g. D:\Sounds" />
+                <input value={pathText} onChange={(e) => setPathText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") go(pathText); }} placeholder={__SILKY_HOME__.startsWith("/") ? "Folder path, e.g. /Users/you/Sounds" : "Folder path, e.g. D:\\Sounds"} />
                 <button className="chip" onClick={() => go(pathText)}>Go</button>
               </div>
               {err && <div className="err">{err}</div>}

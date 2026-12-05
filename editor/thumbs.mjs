@@ -16,7 +16,7 @@ fs.mkdirSync(outDir, { recursive: true });
 // the webpack bundle is cached until a source file changes
 const stampOf = (dir) => { let m = 0; for (const f of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, f.name); m = Math.max(m, f.isDirectory() ? stampOf(p) : fs.statSync(p).mtimeMs); } return m; };
 const stamp = String(Math.round(stampOf(path.join(pilot, "src"))));
-const bundleDir = path.join(here, "data", "_bundle");
+const bundleDir = path.join(process.env.SILKY_DATA ?? path.join(here, "data"), "_bundle"); // a test server keeps its cache with its copies
 const stampFile = path.join(bundleDir, ".stamp");
 let serveUrl = bundleDir;
 if (!(fs.existsSync(stampFile) && fs.readFileSync(stampFile, "utf8") === stamp)) {
