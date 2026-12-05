@@ -39,7 +39,7 @@ down when you close it. For a desktop icon, make a shortcut to that file and giv
 ### 1. Programs
 Install [Homebrew](https://brew.sh) and [Google Chrome](https://www.google.com/chrome), then in Terminal:
 ```
-brew install git node@22 python@3.12 ffmpeg
+brew install git node@22 ffmpeg uv
 ```
 
 ### 2. Silky Studio and its libraries
@@ -48,10 +48,11 @@ git clone <address of this repository> silky-studio
 cd silky-studio
 export PATH="$(brew --prefix node@22)/bin:$PATH"
 npm install
-"$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
+uv venv --managed-python --python 3.12 --seed .venv
 .venv/bin/python -m pip install -r libraries/python-requirements.txt
 ```
-The Python libraries go into `.venv` inside the project. Silky Studio finds them there by itself.
+The Python libraries go into `.venv` inside the project. Silky Studio finds them there by itself. `uv` gives the project
+its own complete Python 3.12. (Homebrew's `python@3.12` could not create this environment on a Mac with macOS 26.2.)
 
 ### 3. Start
 Double-click `app/Silky Studio.command`. A Terminal window opens, and Silky Studio opens in its own window. Closing
