@@ -91,6 +91,10 @@ if (mode === "still") {
   const first = Math.max(0, Math.round(opt("from", 0))), last = Math.min(total - 1, Math.round(opt("to", total - 1)));
   const frames = last - first + 1;
   const PART = 150;
+  // ONE render tab on a Mac. With two, some single frames came out tiled, the top of the picture repeated downwards
+  // (measured on the sample video, 2026-12-05: 54 and 53 of 264 frames with two tabs, none with one, in the same time).
+  // Elsewhere two tabs, as before. CONC=<number> overrides.
+  const TABS = process.platform === "darwin" ? 1 : 2;
   const partDir = path.resolve(out) + ".parts";
   fs.rmSync(partDir, { recursive: true, force: true });
   fs.mkdirSync(partDir, { recursive: true });
@@ -105,7 +109,7 @@ if (mode === "still") {
       try {
         errors.length = 0;
         await renderMedia({ ...common, outputLocation: file, codec: "h264", crf, pixelFormat: "yuv420p", colorSpace: "bt709", imageFormat: "jpeg", jpegQuality: 95, muted: true, scale, ffmpegOverride,
-          concurrency: Number(process.env.CONC || (attempt === 1 ? 2 : 1)), frameRange: [a, b],
+          concurrency: Number(process.env.CONC || (attempt === 1 ? TABS : 1)), frameRange: [a, b],
           onProgress: ({ renderedFrames }) => console.log(`Rendered ${doneBefore + renderedFrames}/${frames}`) });
         if (count(file) !== b - a + 1) throw new Error(`part has ${count(file)} of ${b - a + 1} frames`);
         break;

@@ -80,9 +80,10 @@ See [live/README.md](live/README.md). A new video is written as code; the editor
 ## Good to know
 - Built on Windows. Also works on a Mac (tried on one Apple-chip Mac with macOS 26; Intel Macs have not been tried).
   Linux has not been tried.
-- **Known problem on a Mac, not fixed yet:** a rendered live video can contain a few broken frames, where the top of the
-  picture repeats down the screen. Watch the finished file before you use it. If you see it, delete the folder
-  `out/_live_cache` (otherwise the same picture is used again) and render once more.
+- **A Mac renders live videos with one tab.** With two, some single frames came out broken (the top of the picture
+  repeated down the screen); with one tab a test render had none. If you ever see it, delete the folder
+  `out/_live_cache` (otherwise the same picture is used again) and render once more. The other video kinds were not
+  tested for this, so watch a finished file before you use it.
 - Your projects are saved in `editor/data/` and your files in `public/`; both stay on your computer (git ignores them).
 - Some video code in `src/` belongs to the author's own tutorial; its recordings and voice are not included.
 - Optional "Smart regroup" needs an extra tool, see [libraries/README.md](libraries/README.md).
