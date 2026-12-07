@@ -8,6 +8,8 @@ rendering it, place and adjust every sound on a timeline, then render once at th
 - **Screen-style videos:** windows on a board with a 3D camera, a frame editor and a graph editor.
 - **Render:** from the editor, with test frames, part renders and a list of finished files.
 
+**Installing it as an app (Windows or Mac), for a person or an AI assistant: follow [INSTALL.md](INSTALL.md).**
+
 On a Mac, skip the next three parts and follow [On a Mac](#on-a-mac).
 
 ## Requirements (Windows)
@@ -55,11 +57,17 @@ The Python libraries go into `.venv` inside the project. Silky Studio finds them
 its own complete Python 3.12. (Homebrew's `python@3.12` could not create this environment on a Mac with macOS 26.2.)
 
 ### 3. Start
-Double-click `app/Silky Studio.command`. A Terminal window opens, and Silky Studio opens in its own window. Closing
-that window stops it. For a shortcut on the Desktop, run this in the project folder:
+**Best: make the Dock app.** Run this once in the project folder (macOS 14 or newer; nothing is downloaded):
 ```
-ln -s "$PWD/app/Silky Studio.command" "$HOME/Desktop/Silky Studio.command"
+app/mac/build.sh
 ```
+It makes `~/Applications/Silky Studio.app`. Click it to start without a Terminal window; click again to bring the open
+window forward. Right-click its Dock icon and choose **Options > Keep in Dock**. Run the script again if you move the
+project folder.
+
+**Or without the app:** double-click `app/Silky Studio.command`. A Terminal window opens, and Silky Studio opens in its
+own window. Closing that window stops it. (Running it a second time opens a second window.)
+
 Without the launcher: run `export PATH="$(brew --prefix node@22)/bin:$PATH"`, then `npm run editor`, and open
 http://127.0.0.1:5180.
 
@@ -79,6 +87,8 @@ sounds in the list, are made by code and free to use. Add your own with **My sou
 See [live/README.md](live/README.md). A new video is written as code; the editor is for watching, sound and rendering.
 
 ## Good to know
+- A newly opened editor window shows the live video that was built or changed since you last picked a project yourself;
+  otherwise it shows the one you had open. A reload never switches.
 - Built on Windows. Also works on a Mac (tried on one Apple-chip Mac with macOS 26; Intel Macs have not been tried).
   Linux has not been tried.
 - **A Mac renders live videos with one tab.** With two, some single frames came out broken (the top of the picture
