@@ -146,8 +146,25 @@ export async function save(): Promise<void> {
     setState({ saved: r.ok ? "saved" : "offline" });
   } catch { setState({ saved: "offline" }); }
 }
+/** A NEW editor window opens the live video that was built or changed after you last picked a project yourself; a reload
+ *  of the same window keeps what is open. (2026-12-07: the window reopened an old sample instead of the video just made.) */
+async function openNewlyBuilt(): Promise<void> {
+  try {
+    if (sessionStorage.getItem("silky.window")) return;
+    sessionStorage.setItem("silky.window", "1");
+    const picked = Number(localStorage.getItem("silky.pickedAt") || 0);
+    const list = (await (await fetch("/api/projects")).json()) as { id: string; built?: number }[];
+    const fresh = list.filter((p) => (p.built ?? 0) > picked).sort((a, b) => (b.built ?? 0) - (a.built ?? 0))[0];
+    if (!fresh) return;
+    state = { ...state, projectId: fresh.id };
+    localStorage.setItem("silky.project", fresh.id);
+    localStorage.setItem("silky.pickedAt", String(Date.now()));
+  } catch { /* private mode or server off: the last project is reopened */ }
+}
+let startPick: Promise<void> | null = null; // one choice per page: the project id must be settled before anything is read
 export async function loadFromDisk(): Promise<void> {
   owner = null;
+  await (startPick ??= openNewlyBuilt());
   try {
     let p = await (await fetch("/api/project?id=" + encodeURIComponent(state.projectId))).json();
     if (!p && state.projectId !== "main") { state = { ...state, projectId: "main" }; p = await (await fetch("/api/project?id=main")).json(); } // the last project was deleted
@@ -231,7 +248,7 @@ async function load(id: string, home: boolean): Promise<boolean> {
   const p = await r.json();
   if (!p || !p.audio || !p.moves) return false;
   past.length = 0; future.length = 0;
-  try { localStorage.setItem("silky.project", id); } catch { /* private mode */ }
+  try { localStorage.setItem("silky.project", id); localStorage.setItem("silky.pickedAt", String(Date.now())); } catch { /* private mode */ }
   openedAs = structuredClone(p);
   owner = id;
   state = { ...state, project: p, projectId: id, library: withOwn(state.library, p), home, sel: null, view: defaultView, chan: null, selKey: null, findSrc: null, findMode: false, showActive: false, tab: "sounds", saved: "saved", importNote: "", ...flags() };

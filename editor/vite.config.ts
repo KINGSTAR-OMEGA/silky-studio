@@ -154,6 +154,19 @@ const silkyApi = (): Plugin => {
       let syncTimer: ReturnType<typeof setTimeout> | undefined;
       server.watcher.add(liveDir(pilot));
       server.watcher.on("all", (_e: string, f: string) => { if (path.resolve(f).startsWith(liveDir(pilot) + path.sep) && /video\.(tsx|json)$/.test(f)) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 700); } });
+      // when a live video's own files last changed: a new editor window opens a video built after you last picked one
+      const builtAt = (id: string): number => {
+        let t = 0;
+        const walk = (d: string) => {
+          for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            if (e.name.startsWith(".") || e.name === "__pycache__") continue;
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) walk(p); else t = Math.max(t, fs.statSync(p).mtimeMs);
+          }
+        };
+        try { walk(path.join(liveDir(pilot), cleanId(id))); } catch { /* the video's folder is gone */ }
+        return t;
+      };
       server.middlewares.use(async (req, res, next) => {
         const url = req.url ?? "";
         if (!url.startsWith("/api/")) return next();
@@ -185,7 +198,7 @@ const silkyApi = (): Plugin => {
                 const f = pfile(id), p = JSON.parse(fs.readFileSync(f, "utf8"));
                 return { id, name: p.name ?? id, duration: p.duration, fps: p.fps, updated: fs.statSync(f).mtimeMs,
                   windows: (p.windows ?? []).map((w: any) => ({ x: w.x, y: w.y, label: w.label })), glides: (p.moves ?? []).filter((m: any) => m.kind === "go").length, clips: (p.audio?.sfx ?? []).length,
-                  picture: p.picture ? { width: p.picture.width, height: p.picture.height } : undefined, live: !!p.live };
+                  picture: p.picture ? { width: p.picture.width, height: p.picture.height } : undefined, live: !!p.live, built: p.live ? builtAt(p.live.id) : 0 };
               } catch { return null; }
             }).filter(Boolean) as { updated: number }[];
             return json(list.sort((a, b) => b.updated - a.updated));
