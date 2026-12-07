@@ -15,8 +15,8 @@ while [ -L "$SELF" ]; do
 done
 APP="$(cd "$(dirname "$SELF")" && pwd)"
 PILOT="$(dirname "$APP")"
-DATA="$HOME/Library/Application Support/SilkyStudio"
-LOG="$HOME/Library/Logs/SilkyStudio/server.log"
+DATA="${SILKY_APPDATA:-$HOME/Library/Application Support/SilkyStudio}"   # (SILKY_APPDATA / SILKY_LOG: test runs only)
+LOG="${SILKY_LOG:-$HOME/Library/Logs/SilkyStudio/server.log}"
 mkdir -p "$DATA" "$(dirname "$LOG")"
 
 # Node 22 and FFmpeg from Homebrew (/opt/homebrew on Apple chips, /usr/local on Intel), and Silky's own Python
