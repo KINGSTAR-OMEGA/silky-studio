@@ -1,0 +1,30 @@
+name: Idea
+description: Suggest something new or a better way to do something
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would it help you do?
+      description: The job you are trying to get done, and what makes it hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How it could work. A sketch or screenshot is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Other ways you thought of
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - "Yes, I would like to send a pull request"
+        - "Maybe, with some help"
+        - "No, just suggesting it"

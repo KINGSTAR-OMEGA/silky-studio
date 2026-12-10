@@ -1,0 +1,64 @@
+name: Bug report
+description: Something does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for reporting it. The more exact the steps, the faster it gets fixed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see? Paste the exact error text if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open the sample video
+        2. Click Render… and pick Full quality
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your computer
+      options:
+        - Mac with an Apple chip (M1 or newer)
+        - Mac with an Intel chip
+        - Windows 11
+        - Windows 10
+        - Linux
+        - Something else (say which below)
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: The output of `node --version` and the first line of `ffmpeg -version`, and your system version.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The last lines of the server log. Mac: `~/Library/Logs/SilkyStudio/server.log`. Windows: `%LOCALAPPDATA%\SilkyStudio\server.log`.
+        Look through it first and remove anything private (names, folder paths you do not want to share).
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I looked for an issue about the same problem and did not find one.
+          required: true
+        - label: Nothing private is in what I pasted.
+          required: true

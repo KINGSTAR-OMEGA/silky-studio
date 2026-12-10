@@ -99,9 +99,13 @@ See [live/README.md](live/README.md). A new video is written as code; the editor
 - Some video code in `src/` belongs to the author's own tutorial; its recordings and voice are not included.
 - Optional "Smart regroup" needs an extra tool, see [libraries/README.md](libraries/README.md).
 
-## Licences
-Silky Studio is built on Remotion, which has its own licence: free for individuals and companies with up to 3 employees,
-bigger companies need a paid company licence. Everyone who uses this project has to follow it:
-https://www.remotion.dev/license
+## Help make it better
+Silky Studio is open source and welcomes help: bug reports, ideas, fixes, testing on Windows, Intel Macs or Linux.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md); the "Help wanted" list there has good first jobs.
 
-No licence has been chosen for Silky Studio's own code yet. Until there is one, all rights are reserved.
+## Licences
+Silky Studio's own code is under the [MIT licence](LICENSE): use it, change it and share it, also in paid work.
+
+It is built on Remotion, which is **not** covered by that licence and has its own: free for individuals and companies
+with up to 3 employees, bigger companies need a paid company licence. Everyone who uses this project has to follow it:
+https://www.remotion.dev/license
