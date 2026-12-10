@@ -434,11 +434,7 @@ const silkyApi = (): Plugin => {
                 }
                 job!.log.push("3/3 putting your sound under the picture");
                 if ((await run("ffmpeg", ["-y", "-v", "error", "-stats", "-i", q(silent), "-ss", (f0 / lfps).toFixed(4), "-i", q(outWav), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", ...aacBest(), "-ar", "48000", "-t", len.toFixed(4), "-movflags", "+faststart", q(finalMp4)], pilot, watchF)) !== 0) return fail();
-                if (whole && ls >= 1 && fs.statSync(finalMp4).size > 30e6) { // after a 2K / 4K render the share copy is at the video's own size
-                  const shrink = ls > 1 ? ["-vf", `scale=${d.width}:${d.height}:flags=lanczos`] : [];
-                  job!.log.push("making the smaller share copy"); job!.progress = 0; job!.kind = "full file ready, now the smaller share copy";
-                  await run("ffmpeg", ["-y", "-v", "error", "-stats", "-i", q(finalMp4), ...shrink, "-c:v", "libx264", "-preset", "medium", "-b:v", "3300k", "-maxrate", "4950k", "-bufsize", "6600k", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", q(finalMp4.replace(/\.mp4$/, "_share.mp4"))], pilot, watchF);
-                }
+                // only the size the user chose is made: no automatic smaller "_share" copy (user, 2026-12-10)
                 if (job!.status !== "cancelled") { job!.status = "done"; job!.out = finalMp4; job!.progress = 1; }
               })().catch((e) => { job!.log.push(String(e)); job!.status = "failed"; });
               return json({ ok: true });
@@ -471,10 +467,7 @@ const silkyApi = (): Plugin => {
                   ? ["-y", "-v", "error", "-stats", "-i", full, "-i", outWav, "-c:v", "copy", ...sound, finalMp4]
                   : ["-y", "-v", "error", "-stats", "-ss", from, "-i", full, "-ss", from, "-i", outWav, ...vf, "-c:v", "libx264", "-preset", "medium", "-crf", String(crf), "-pix_fmt", "yuv420p", ...sound, finalMp4];
                 if ((await run("ffmpeg", args, pilot, watch)) !== 0) return end(false);
-                if (copy && fs.statSync(finalMp4).size > 30e6) { // a smaller copy for phones and chats (about 3.3 Mbit/s)
-                  job!.log.push("making the smaller share copy"); job!.progress = 0; job!.kind = "full file ready, now the smaller share copy";
-                  await run("ffmpeg", ["-y", "-v", "error", "-stats", "-i", finalMp4, "-c:v", "libx264", "-preset", "medium", "-b:v", "3300k", "-maxrate", "4950k", "-bufsize", "6600k", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", finalMp4.replace(/\.mp4$/, "_share.mp4")], pilot, watch);
-                }
+                // only the size the user chose is made: no automatic smaller "_share" copy (user, 2026-12-10)
                 end(true); job!.out = finalMp4; job!.progress = 1;
               })();
               return json({ ok: true });

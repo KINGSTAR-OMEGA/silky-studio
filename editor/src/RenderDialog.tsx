@@ -21,7 +21,7 @@ const DEFAULT: Cfg = { mode: "video", scale: 1, blur: true, crf: 18, range: fals
 /* a PICTURE project (finished video): nothing is drawn again; the new sound is put under the picture */
 const VIDEO_PRESETS: typeof PRESETS = [
   { id: "frame", name: "Test frame", sub: "one picture of the playhead · a second", cfg: { mode: "frame", scale: 1, label: "frame" } },
-  { id: "full", name: "Full quality", sub: "picture untouched, your new sound · plus a small share copy", cfg: { mode: "video", scale: 1, crf: 18, label: "full" } },
+  { id: "full", name: "Full quality", sub: "picture untouched, your new sound", cfg: { mode: "video", scale: 1, crf: 18, label: "full" } },
   { id: "small", name: "Small preview", sub: "half size, quick to send", cfg: { mode: "video", scale: 0.5, crf: 28, label: "small" } },
 ];
 /* a LIVE video (code, not yet a file): the picture is drawn at render time; a drawn picture is reused while the code is unchanged */
@@ -104,7 +104,7 @@ export const RenderDialog: React.FC<{ onClose: () => void; onStart: (o: RenderOp
 
               {!pic && <label className="chk rd-blur"><input type="checkbox" checked={c.blur} onChange={(e) => set({ blur: e.target.checked })} /> Real motion blur <small>(smoother camera moves, a lot slower)</small></label>}
               {live && <p className="hint">The picture is drawn from the video's code now: this is the slow part. If you only changed sounds since the last render of the same size and quality, the drawn picture is used again and it is much faster.</p>}
-              {pic && !live && <p className="hint">The picture is already rendered. Only the sound is mixed again{copies ? "; the picture is copied without any quality loss. If the file is over 30 MB a smaller share copy (…_share.mp4) is made after it" : "; this size / range encodes the picture again"}.</p>}
+              {pic && !live && <p className="hint">The picture is already rendered. Only the sound is mixed again{copies ? "; the picture is copied without any quality loss" : "; this size / range encodes the picture again"}. Only the size you pick is made.</p>}
             </div>
 
             <div className="rd-col">
