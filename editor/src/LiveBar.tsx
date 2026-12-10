@@ -1,18 +1,18 @@
-/** The controls above the preview of a LIVE VIDEO: how sharp the preview draws, how smoothly it is playing right now,
- *  and the check for a changed sound design (the picture itself updates by itself when its code changes). */
+/** The controls above the preview of a LIVE VIDEO: which picture is on the screen (fast while playing, sharp when it stands
+ *  still), how smoothly it is playing right now, and the check for a changed sound design (the picture itself updates by itself when its code changes). */
 import React, { useEffect, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
 import { syncLive, useStore } from "./store";
+import { FULL_SCREEN_EVENTS, isFullScreen, useSharpFrame, type Place, type Sharp, type SharpState } from "./sharpFrame";
 
-export type LivePreview = { dpr: number | undefined; sharp: boolean; setSharp: (s: boolean) => void; shown: { got: number; of: number } | null; note: string };
+export type LivePreview = { dpr: number | undefined; sharp: Sharp | null; place: Place | null; picture: SharpState; why: string; shown: { got: number; of: number } | null; note: string };
 
 export function useLivePreview(stage: React.RefObject<HTMLDivElement | null>, player: React.RefObject<PlayerRef | null>): LivePreview {
   const link = useStore((s) => s.project.live?.id);
   const projectId = useStore((s) => s.projectId);
   const compH = useStore((s) => s.project.picture?.height ?? 1080);
   const fps = useStore((s) => s.project.fps);
-  const [sharp, setSharpState] = useState(() => { try { return localStorage.getItem("silky.livesharp") === "1"; } catch { return false; } });
-  const setSharp = (v: boolean) => { setSharpState(v); try { localStorage.setItem("silky.livesharp", v ? "1" : "0"); } catch { /* private mode */ } };
+  const still = useSharpFrame(stage, player);
   const [auto, setAuto] = useState(0.5);
   const [shown, setShown] = useState<{ got: number; of: number } | null>(null);
   const [note, setNote] = useState("");
@@ -21,13 +21,14 @@ export function useLivePreview(stage: React.RefObject<HTMLDivElement | null>, pl
   useEffect(() => {
     const el = stage.current; if (!link || !el) return;
     const measure = () => {
-      const full = !!document.fullscreenElement;
+      const full = isFullScreen();
       const h = full ? window.screen.height : el.clientHeight;
       if (h > 0) setAuto(Math.round(Math.max(0.25, Math.min(1, (h * window.devicePixelRatio) / compH)) * 20) / 20);
     };
     const ro = new ResizeObserver(measure); ro.observe(el);
-    document.addEventListener("fullscreenchange", measure); measure();
-    return () => { ro.disconnect(); document.removeEventListener("fullscreenchange", measure); };
+    for (const e of FULL_SCREEN_EVENTS) document.addEventListener(e, measure);
+    measure();
+    return () => { ro.disconnect(); for (const e of FULL_SCREEN_EVENTS) document.removeEventListener(e, measure); };
   }, [link, compH, stage]);
 
   /* how many different pictures reached the screen in the last second of playing */
@@ -58,16 +59,16 @@ export function useLivePreview(stage: React.RefObject<HTMLDivElement | null>, pl
     return () => { on = false; clearInterval(timer); clearTimeout(hide); setNote(""); };
   }, [link, projectId]);
 
-  return { dpr: link ? (sharp ? 1 : auto) : undefined, sharp, setSharp, shown, note };   // 1 = exactly the pixels of the render
+  return { dpr: link ? auto : undefined, sharp: still.sharp, place: still.place, picture: still.state, why: still.why, shown, note };
 }
 
 export const LiveBar: React.FC<{ live: LivePreview; save: () => Promise<void> }> = ({ live, save }) => (
   <>
     <span className="dimtxt" title="The picture is drawn live from the video's code. Nothing has to be rendered to watch it; Render… makes the final file.">Live video · not rendered yet</span>
-    <div className="seg" title="How the preview draws. Fast: fewer pixels and lighter shadows and glow, so it plays smoother. Full: exactly like the final render, for looking closely. The final render is always full quality.">
-      <button className={!live.sharp ? "on" : ""} onClick={() => live.setSharp(false)}>Fast preview</button>
-      <button className={live.sharp ? "on" : ""} onClick={() => live.setSharp(true)}>Full sharpness</button>
-    </div>
+    <span className={"vp-sharp " + live.picture} role="status"
+      title={live.picture === "failed" ? "No sharp picture: " + live.why : "While it plays, the preview is drawn fast. When it stands still, Silky draws this frame again the way the final render does and shows it here after a moment. The final render is always full quality."}>
+      {live.picture === "playing" ? "Playing: fast preview" : live.picture === "making" ? "Making sharp picture…" : live.picture === "ready" ? "✓ Sharp picture" : "Fast preview only"}
+    </span>
     <button className="chip" onClick={() => void save().then(() => location.reload())} title="Load the video again from its code (use it if the picture looks stuck after a change)">↻ Reload video</button>
     {(live.shown || live.note) && (   // laid OVER the picture's corner: text that comes and goes in the bar made the preview jump on narrow windows
       <div className="vp-status">

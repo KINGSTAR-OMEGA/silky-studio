@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Player, type PlayerRef } from "@remotion/player";
 import { EditorComposition } from "./EditorComposition";
 import { camAt } from "../../src/v3/cam";
@@ -135,6 +136,11 @@ export const Viewport: React.FC = () => {
           numberOfSharedAudioTags={14}
           acknowledgeRemotionLicense
         />
+        {/* the paused frame, drawn like a render (sharpFrame.ts), over the live picture. Inside the Player's box, so full screen shows it too */}
+        {live.sharp && live.place && ref.current?.getContainerNode() && createPortal(
+          <img className="silky-sharp" src={live.sharp.url} alt="" draggable={false} style={{ position: "absolute", ...live.place, maxWidth: "none", pointerEvents: "none", zIndex: 2 }} />,
+          ref.current.getContainerNode()!,
+        )}
         {view.on && view.frame && <FrameEditor stage={stage} />}
         {view.on && !view.frame && <div className={"vp-capture " + vtool}  onPointerDown={down} onWheel={wheel} onContextMenu={(e) => e.preventDefault()}>
           <span className="vp-tip">{vtool === "look" ? "Look only: a plain drag does nothing · wheel = zoom · Alt+drag = orbit · Shift+drag = pan · Ctrl+Z = undo" : vtool === "orbit" ? "Drag = orbit · Shift+drag = pan · wheel = zoom · Ctrl+Z = undo" : "Drag = pan · Alt+drag = orbit · wheel = zoom · Ctrl+Z = undo"}</span>

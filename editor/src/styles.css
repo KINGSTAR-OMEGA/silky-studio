@@ -66,6 +66,9 @@ input, select { font: inherit; color: var(--text); }
 /* narrow preview column: tighter buttons and no explaining text, so the wrapped bar stays low and the picture stays big */
 .viewport { container-type: inline-size; }
 @container (max-width: 620px) { .vp-hud { gap: 3px 4px; } .vp-hud > .dimtxt { display: none; } .vp-hud .chip, .vp-hud .seg button { padding-left: 5px; padding-right: 5px; font-size: 11px; } .vp-hud .hudnum input { width: 44px; } }
+/* which picture is on screen; a fixed width, so a changing text never moves the bar or the preview */
+.vp-sharp { display: inline-block; width: 138px; flex: none; font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+.vp-sharp.ready { color: #7fd8a4; } .vp-sharp.making { color: #ffd08a; } .vp-sharp.failed { color: #ff9c9c; }
 .vp-status { position: absolute; left: 6px; top: calc(100% + 6px); z-index: 6; display: grid; gap: 3px; justify-items: start; font-size: 11px; color: #cdd3e1; }
 .vp-status span { background: rgba(10, 12, 17, 0.82); padding: 2px 8px; border-radius: 3px; white-space: normal; max-width: 320px; }
 .vp-hud > .dimtxt { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

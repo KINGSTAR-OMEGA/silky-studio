@@ -14,6 +14,9 @@ const pilot = path.resolve(here, "..");
 // SILKY_DATA / SILKY_OUT / SILKY_USERLIB point a TEST server at copies, so trying features never touches the real projects, renders or sound list
 const dataDir = process.env.SILKY_DATA ?? path.join(here, "data");
 const outRoot = process.env.SILKY_OUT ?? path.join(pilot, "out");
+/* the sound of every finished file: AAC 320k; where ffmpeg has Apple's own AAC encoder (a Mac) that one is used, it is cleaner */
+let aacName = "";
+const aacBest = () => ["-c:a", (aacName ||= /\saac_at\s/.test(spawnSync("ffmpeg", ["-hide_banner", "-encoders"], { encoding: "utf8", windowsHide: true }).stdout ?? "") ? "aac_at" : "aac"), "-b:a", "320k"];
 const projectFile = path.join(dataDir, "project.json");   // the original project = id "main"
 const projectsDir = path.join(dataDir, "projects");        // every other project: projects/<id>.json
 const trashDir = path.join(dataDir, "trash");              // deleted projects are moved here, never erased
@@ -94,6 +97,63 @@ const PACK_DIR = [process.env.SILKY_PACK, path.resolve(pilot, "..", "..", "Chrom
 const bodyBuf = (req: any) => new Promise<Buffer>((res) => { const a: Buffer[] = []; req.on("data", (d: Buffer) => a.push(d)); req.on("end", () => res(Buffer.concat(a))); });
 const addToUserLib = (item: any) => { fs.mkdirSync(userDir, { recursive: true }); const lib = readUserLib().filter((x) => x.id !== item.id); lib.push(item); fs.writeFileSync(userLibFile, JSON.stringify(lib, null, 1)); };
 
+/* ---- the SHARP picture of a paused live video: one helper (render_live.mjs serve) stays open for the video being watched ---- */
+const sharpDir = path.join(os.tmpdir(), "silky-sharp");
+type SharpAsk = { rid: number; vid: string; key: string; frame: number; scale: number; w: number; h: number; out: string; done: (err: string) => void };
+type SharpHelper = { child: ChildProcess; vid: string; key: string; busy: SharpAsk | null; waiting: SharpAsk | null };
+const sharp: { helper: SharpHelper | null; rid: number } = { helper: null, rid: 0 };
+/** close the helper politely (it closes its browser); force it if it does not leave */
+const stopSharp = (why: string) => {
+  const h = sharp.helper; if (!h) return;
+  sharp.helper = null;
+  for (const a of [h.busy, h.waiting]) a?.done(why);
+  h.child.stdin?.end();
+  const t = setTimeout(() => { if (h.child.exitCode === null && h.child.pid) killTree(h.child.pid); }, 8000);
+  h.child.once("close", () => clearTimeout(t));
+};
+const feedSharp = (h: SharpHelper) => {
+  if (h.busy || !h.waiting) return;
+  h.busy = h.waiting; h.waiting = null;
+  const { done: _done, vid: _vid, key: _key, ...q } = h.busy;
+  h.child.stdin?.write(JSON.stringify(q) + "\n");
+};
+const startSharp = (vid: string, key: string): SharpHelper => {
+  const child = spawn("node", [path.join(here, "render_live.mjs"), "serve", vid, "-"], { cwd: pilot, windowsHide: true });
+  const h: SharpHelper = { child, vid, key, busy: null, waiting: null };
+  let buf = "", tail = "";
+  child.stdout!.on("data", (d) => {
+    buf += d;
+    const lines = buf.split("\n"); buf = lines.pop() ?? "";
+    for (const l of lines) {
+      if (!l.startsWith("@@SHARP ")) { tail = (tail + l + "\n").slice(-600); continue; }
+      const m = JSON.parse(l.slice(8)) as { rid?: number; ok?: boolean; error?: string };
+      if (h.busy && m.rid === h.busy.rid) { const a = h.busy; h.busy = null; a.done(m.ok ? "" : m.error ?? "failed"); feedSharp(h); }
+    }
+  });
+  child.stderr!.on("data", (d) => { tail = (tail + d).slice(-600); });
+  child.stdin!.on("error", () => undefined);
+  const gone = (why: string) => { if (sharp.helper === h) sharp.helper = null; for (const a of [h.busy, h.waiting]) a?.done(why); h.busy = h.waiting = null; };
+  child.on("error", (e) => gone("could not start the helper: " + e.message));
+  child.on("close", (code) => gone(code === 0 ? "closed" : "the helper stopped: " + tail.trim().slice(-300)));
+  return h;
+};
+/** ask for one frame; a newer wish replaces one that has not been started yet */
+const askSharp = (a: Omit<SharpAsk, "rid" | "done">) =>
+  new Promise<string>((resolve) => {
+    if (sharp.helper && (sharp.helper.vid !== a.vid || sharp.helper.key !== a.key || sharp.helper.child.exitCode !== null)) stopSharp("replaced");
+    const h = (sharp.helper ??= startSharp(a.vid, a.key));
+    h.waiting?.done("replaced");
+    h.waiting = { ...a, rid: ++sharp.rid, done: resolve };
+    feedSharp(h);
+  });
+/** keep only the newest pictures */
+const trimSharp = () => {
+  try {
+    const all = fs.readdirSync(sharpDir).map((n) => ({ n, t: fs.statSync(path.join(sharpDir, n)).mtimeMs })).sort((a, b) => b.t - a.t);
+    for (const x of all.slice(80)) fs.rmSync(path.join(sharpDir, x.n), { force: true });
+  } catch { /* nothing to trim */ }
+};
+
 /** tiny local API: save/load the project, export the audio mix, render the video. Everything stays on this computer. */
 const silkyApi = (): Plugin => {
   let job: { kind: string; status: string; log: string[]; out?: string; progress?: number; child?: ChildProcess; report?: unknown; projectId?: string } | null = null;
@@ -167,6 +227,17 @@ const silkyApi = (): Plugin => {
         try { walk(path.join(liveDir(pilot), cleanId(id))); } catch { /* the video's folder is gone */ }
         return t;
       };
+      // A restart of this server (this file changed, for example by an update) drops every open window, and a window in the
+      // background comes back only when you look at it. Until one is back the count is "not known", NOT "none": the Mac
+      // launcher closed the whole app for "none" (happened 2026-12-08).
+      const g = globalThis as { __silkyServed?: boolean };
+      let windowsAway = !!g.__silkyServed;
+      g.__silkyServed = true;
+      server.ws.on("connection", () => { windowsAway = false; });
+      const gs = globalThis as { __silkyStopSharp?: () => void };
+      gs.__silkyStopSharp?.(); // a restart of this server: the old helper goes
+      gs.__silkyStopSharp = () => stopSharp("the editor restarted");
+      server.httpServer?.once("close", () => stopSharp("the editor closed"));
       server.middlewares.use(async (req, res, next) => {
         const url = req.url ?? "";
         if (!url.startsWith("/api/")) return next();
@@ -175,7 +246,7 @@ const silkyApi = (): Plugin => {
           const [pathname, qs] = url.split("?");
           const pid = cleanId(new URLSearchParams(qs ?? "").get("id") ?? "main");
           // how many editor pages are open: the Mac launcher stops the server when its window is gone
-          if (pathname === "/api/pages" && req.method === "GET") return json({ open: server.ws.clients.size });
+          if (pathname === "/api/pages" && req.method === "GET") return json({ open: windowsAway && server.ws.clients.size === 0 ? null : server.ws.clients.size });
           if (pathname === "/api/project" && req.method === "GET") {
             if (!fs.existsSync(pfile(pid))) return json(null);
             return json(JSON.parse(fs.readFileSync(pfile(pid), "utf8")));
@@ -186,6 +257,29 @@ const silkyApi = (): Plugin => {
             JSON.parse(text); // validate
             fs.writeFileSync(pfile(pid), text);
             return json({ ok: true });
+          }
+          // SHARP picture on pause. ?video=&check=1 -> the stamp of the video's files; ?video=&frame=&w=&h= -> a PNG of w x h
+          if (pathname === "/api/live/sharp" && req.method === "GET") {
+            const p = new URLSearchParams(qs ?? "");
+            const vid = String(p.get("video") ?? "").replace(/[^a-z0-9-]/g, "");
+            let d: any; try { d = (readDesign(pilot, vid) as any).design; } catch (e) { return json({ error: String((e as Error).message ?? e) }, 400); }
+            const key = sourceHash(pilot, vid) as string;
+            if (p.get("check")) return json({ key });
+            const w = Math.round(Number(p.get("w"))), h = Math.round(Number(p.get("h")));
+            const frame = Math.max(0, Math.min(Math.round(d.duration * d.fps) - 1, Math.round(Number(p.get("frame")) || 0)));
+            if (!(w >= 40 && h >= 40 && w <= 4096 && h <= 4096)) return json({ error: "bad size" }, 400);
+            const out = path.join(sharpDir, `${vid}_${key}_${frame}_${w}x${h}.png`);
+            if (!fs.existsSync(out)) {
+              if (job && job.status === "running") return json({ error: "paused while a render is running", busy: true }, 409);
+              fs.mkdirSync(sharpDir, { recursive: true });
+              // 4K for a 1080p design (twice its size), never more than 3840 on the long side, never less than what is shown
+              const scale = Math.max(w / d.width, Math.min(2, 3840 / Math.max(d.width, d.height)));
+              const err = await askSharp({ vid, key, frame, scale, w, h, out });
+              if (err) return json({ error: err, replaced: err === "replaced" }, err === "replaced" ? 409 : 500);
+              trimSharp();
+            }
+            res.statusCode = 200; res.setHeader("content-type", "image/png"); res.setHeader("cache-control", "no-store"); res.setHeader("x-silky-key", key);
+            return res.end(fs.readFileSync(out));
           }
           /* ---- the HOME page: all projects ---- */
           if (pathname === "/api/live/design" && req.method === "GET") { // the video's current sound design and size (the editor merges changes into the open project)
@@ -296,7 +390,9 @@ const silkyApi = (): Plugin => {
               const vid = String(proj.live.id).replace(/[^a-z0-9-]/g, "");
               let d: any; try { d = (readDesign(pilot, vid) as any).design; } catch (e) { return json({ error: String((e as Error).message ?? e) }, 400); }
               const lfps: number = d.fps, ltotal = Math.round(d.duration * lfps);
-              const ls = [0.25, 0.5, 1].find((v) => Math.abs(v - scale) < 1e-6) ?? 1;
+              // 2K / 4K draw the same video bigger; only when both sides come out as whole, even pixel numbers
+              const bigOk = (v: number) => [d.width, d.height].every((n: number) => Math.abs((n * v) / 2 - Math.round((n * v) / 2)) < 1e-6);
+              const ls = [0.25, 0.5, 1, 4 / 3, 2].find((v) => Math.abs(v - scale) < 1e-6 && (v <= 1 || bigOk(v))) ?? 1;
               const script = arg(path.join(here, "render_live.mjs")), q = arg;
               const read = (l: string) => { const m = l.match(/Rendered (\d+)\/(\d+)/); if (m) job!.progress = (Number(m[1]) / Number(m[2])) * 0.97; job!.log.push(l); };
               if (o.still !== undefined) {
@@ -314,7 +410,7 @@ const silkyApi = (): Plugin => {
               const outWav = path.join(outDir, "silky_mix.wav");
               const finalMp4 = fresh(path.join(outDir, `silky_${tag}_${stamp}.mp4`));
               const cache = path.join(outDir, "_live_cache", vid);
-              const silent = path.join(cache, `${sourceHash(pilot, vid)}_s${Math.round(ls * 100)}_c${quality}_${f0}-${f1}.mp4`);
+              const silent = path.join(cache, `${sourceHash(pilot, vid)}_s${Math.round(ls * 100)}_c${quality}${quality <= 17 ? "p" : ""}_${f0}-${f1}.mp4`); // p: drawn with PNG frames
               // parseInt, not Number: on a Mac the picture carries a colour profile and ffprobe then prints "75," instead of "75"
               const frameCount = (f: string) => (fs.existsSync(f) ? parseInt(spawnSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames", "-of", "csv=p=0", f], { encoding: "utf8", windowsHide: true }).stdout ?? "", 10) || 0 : 0);
               const watchF = (l: string) => { const m = l.match(/time=(\d+):(\d+):([\d.]+)/); if (m) job!.progress = Math.min(1, (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) / len); job!.log.push(l); };
@@ -337,10 +433,11 @@ const silkyApi = (): Plugin => {
                   for (const x of old) fs.rmSync(path.join(cache, x.n), { force: true });
                 }
                 job!.log.push("3/3 putting your sound under the picture");
-                if ((await run("ffmpeg", ["-y", "-v", "error", "-stats", "-i", q(silent), "-ss", (f0 / lfps).toFixed(4), "-i", q(outWav), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-t", len.toFixed(4), "-movflags", "+faststart", q(finalMp4)], pilot, watchF)) !== 0) return fail();
-                if (whole && ls === 1 && fs.statSync(finalMp4).size > 30e6) {
+                if ((await run("ffmpeg", ["-y", "-v", "error", "-stats", "-i", q(silent), "-ss", (f0 / lfps).toFixed(4), "-i", q(outWav), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", ...aacBest(), "-ar", "48000", "-t", len.toFixed(4), "-movflags", "+faststart", q(finalMp4)], pilot, watchF)) !== 0) return fail();
+                if (whole && ls >= 1 && fs.statSync(finalMp4).size > 30e6) { // after a 2K / 4K render the share copy is at the video's own size
+                  const shrink = ls > 1 ? ["-vf", `scale=${d.width}:${d.height}:flags=lanczos`] : [];
                   job!.log.push("making the smaller share copy"); job!.progress = 0; job!.kind = "full file ready, now the smaller share copy";
-                  await run("ffmpeg", ["-y", "-v", "error", "-stats", "-i", q(finalMp4), "-c:v", "libx264", "-preset", "medium", "-b:v", "3300k", "-maxrate", "4950k", "-bufsize", "6600k", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", q(finalMp4.replace(/\.mp4$/, "_share.mp4"))], pilot, watchF);
+                  await run("ffmpeg", ["-y", "-v", "error", "-stats", "-i", q(finalMp4), ...shrink, "-c:v", "libx264", "-preset", "medium", "-b:v", "3300k", "-maxrate", "4950k", "-bufsize", "6600k", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", q(finalMp4.replace(/\.mp4$/, "_share.mp4"))], pilot, watchF);
                 }
                 if (job!.status !== "cancelled") { job!.status = "done"; job!.out = finalMp4; job!.progress = 1; }
               })().catch((e) => { job!.log.push(String(e)); job!.status = "failed"; });
@@ -364,7 +461,7 @@ const silkyApi = (): Plugin => {
               job = { kind: "video render", status: "running", log: [], progress: 0, projectId: pid };
               const outWav = path.join(outDir, "silky_mix.wav");
               const finalMp4 = fresh(path.join(outDir, `silky_${tag}_${stamp}.mp4`));
-              const sound = ["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-t", len.toFixed(4), "-movflags", "+faststart"];
+              const sound = ["-map", "0:v:0", "-map", "1:a:0", ...aacBest(), "-ar", "48000", "-t", len.toFixed(4), "-movflags", "+faststart"];
               const watch = (l: string) => { const m = l.match(/time=(\d+):(\d+):([\d.]+)/); if (m) job!.progress = Math.min(1, (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3])) / len); job!.log.push(l); };
               (async () => {
                 job!.log.push("1/2 mixing audio");
@@ -407,7 +504,7 @@ const silkyApi = (): Plugin => {
               if (code !== 0) return end(false);
               job!.log.push("3/3 adding the audio");
               const aIn = partial ? ["-ss", (f0 / fps).toFixed(3), "-t", ((f1 - f0 + 1) / fps).toFixed(3), "-i", outWav] : ["-i", outWav];
-              const c2 = await run("ffmpeg", ["-y", "-i", silent, ...aIn, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", finalMp4], pilot, (l) => job!.log.push(l));
+              const c2 = await run("ffmpeg", ["-y", "-i", silent, ...aIn, "-c:v", "copy", ...aacBest(), "-shortest", finalMp4], pilot, (l) => job!.log.push(l));
               end(c2 === 0); job!.out = finalMp4; job!.progress = 1;
             })().catch((e) => { job!.log.push(String(e)); end(false); })
               .finally(() => { try { fs.rmSync(silent, { force: true, maxRetries: 6, retryDelay: 500 }); } catch { /* still held by a program */ } });

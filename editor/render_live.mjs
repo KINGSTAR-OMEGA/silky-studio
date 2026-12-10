@@ -2,11 +2,14 @@
 //   node render_live.mjs video  <id> <out.mp4> [--scale 1] [--crf 17] [--from 0] [--to last]
 //   node render_live.mjs still  <id> <out.png> [--frame 0] [--scale 1]
 //   node render_live.mjs thumbs <id> <outDir>  [--n 8] [--scale 0.25]
-// Same render settings as the cartoon reels were made with (Chrome, ANGLE graphics, JPEG 95, BT.709). The video is rendered in
+//   node render_live.mjs serve  <id> -          stays open for the editor's sharp picture on pause: one request per input
+//     line {rid, frame, scale, w, h, out}; draws the frame like a render, fits it to w x h, answers "@@SHARP {...}"
+// Chrome, ANGLE graphics, BT.709; frames are PNG at full quality and JPEG 95 for drafts. The video is rendered in
 // parts of 150 frames with retries, because one failed 3D frame must not throw away an hour of work.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
@@ -14,7 +17,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const pilot = path.resolve(here, "..");
 const [mode, id, out, ...rest] = process.argv.slice(2);
 const opt = (name, def) => { const i = rest.indexOf("--" + name); return i >= 0 ? Number(rest[i + 1]) : def; };
-if (!["video", "still", "thumbs"].includes(mode) || !/^[a-z0-9][a-z0-9-]*$/.test(id ?? "") || !out) { console.error("usage: node render_live.mjs video|still|thumbs <id> <out>"); process.exit(2); }
+if (!["video", "still", "thumbs", "serve"].includes(mode) || !/^[a-z0-9][a-z0-9-]*$/.test(id ?? "") || !out) { console.error("usage: node render_live.mjs video|still|thumbs|serve <id> <out>"); process.exit(2); }
+// the serving copy has its own temporary folders, so a render of the same video never removes them under its feet
+const own = id + (mode === "serve" ? "_serve" : "");
 
 // temporary files: Windows keeps them at the top of the drive (short paths); Mac / Linux use the system temporary folder
 const tmpRoot = process.env.REMOTION_TMP || (process.platform === "win32" ? path.join(path.parse(pilot).root, "remotion-tmp") : path.join(os.tmpdir(), "silky-remotion-tmp"));
@@ -38,7 +43,7 @@ fs.mkdirSync(path.dirname(entry), { recursive: true });
 if (!fs.existsSync(entry) || fs.readFileSync(entry, "utf8") !== code) fs.writeFileSync(entry, code);
 
 // 2. a small public folder with only the live videos' files (the editor's whole public folder is hundreds of MB)
-const pub = path.join(tmpRoot, "live_public_" + id);
+const pub = path.join(tmpRoot, "live_public_" + own);
 fs.rmSync(pub, { recursive: true, force: true });
 const liveAssets = path.join(pilot, "public", "live");
 fs.mkdirSync(path.join(pub, "live"), { recursive: true });
@@ -50,7 +55,7 @@ const browserExecutable = chrome ?? null;
 const chromiumOptions = { gl: "angle" };
 const t0 = Date.now();
 console.log("preparing the picture code…");
-const bundleDir = path.join(tmpRoot, "live_bundle_" + id);
+const bundleDir = path.join(tmpRoot, "live_bundle_" + own);
 fs.rmSync(bundleDir, { recursive: true, force: true });
 const serveUrl = await bundle({ entryPoint: entry, publicDir: pub, outDir: bundleDir });
 const composition = await selectComposition({ serveUrl, id: "Live", browserExecutable, chromiumOptions, timeoutInMilliseconds: 240000 });
@@ -77,7 +82,38 @@ const WRONG = "zscale=matrix=709:matrixin=709:range=limited", RIGHT = "zscale=ma
 let colourFixed = false;
 const ffmpegOverride = ({ args }) => args.map((a) => { if (a !== WRONG) return a; colourFixed = true; return RIGHT; });
 
-if (mode === "still") {
+/** SERVE: answer one frame after another until the editor closes the input (or nothing is asked for 5 minutes) */
+async function serve() {
+  const browser = await openBrowser("chrome", { browserExecutable, chromiumOptions });
+  const say = (o) => process.stdout.write("@@SHARP " + JSON.stringify(o) + "\n");
+  const lines = readline.createInterface({ input: process.stdin });
+  let idle;
+  const rest = () => { clearTimeout(idle); idle = setTimeout(() => lines.close(), 5 * 60 * 1000); };
+  say({ ready: true });
+  rest();
+  for await (const line of lines) {
+    clearTimeout(idle);
+    let q;
+    try { q = JSON.parse(line); } catch { continue; }
+    const big = q.out + ".big.png";
+    try {
+      const s = Date.now();
+      await renderStill({ ...common, puppeteerInstance: browser, frame: Math.max(0, Math.min(total - 1, q.frame)), output: big, scale: q.scale, imageFormat: "png", overwrite: true });
+      // Chrome shrinks pictures softly, so the frame is drawn large and fitted to the preview's own pixels with Lanczos
+      const r = spawnSync("ffmpeg", ["-y", "-v", "error", "-i", big, "-vf", `scale=${q.w}:${q.h}:flags=lanczos`, "-frames:v", "1", q.out + ".new.png"], { windowsHide: true, encoding: "utf8" });
+      if (r.status !== 0) throw new Error(r.stderr || "ffmpeg could not fit the picture");
+      fs.renameSync(q.out + ".new.png", q.out);
+      say({ rid: q.rid, ok: true, ms: Date.now() - s });
+    } catch (e) { say({ rid: q.rid, error: String(e.message ?? e).slice(0, 300) }); }
+    finally { fs.rmSync(big, { force: true }); }
+    rest();
+  }
+  await browser.close({ silent: true });
+}
+
+if (mode === "serve") {
+  await serve();
+} else if (mode === "still") {
   const frame = Math.max(0, Math.min(total - 1, Math.round(opt("frame", 0))));
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   await stills([[frame, path.resolve(out), "png"]], opt("scale", 1));
@@ -88,6 +124,9 @@ if (mode === "still") {
   fs.writeFileSync(path.join(out, "done.json"), JSON.stringify({ n, at: Date.now() }));
 } else {
   const scale = opt("scale", 1), crf = opt("crf", 17);
+  // Full quality and better (crf 17 or lower): lossless PNG frames. Measured 2026-12-08 on a flat-colour 4K video: colour error
+  // 0.83 instead of 1.18 of 255, same time. Drafts keep JPEG 95. (Not timed on a 3D video: PNG may be slower there.)
+  const png = crf <= 17;
   const first = Math.max(0, Math.round(opt("from", 0))), last = Math.min(total - 1, Math.round(opt("to", total - 1)));
   const frames = last - first + 1;
   const PART = 150;
@@ -108,7 +147,7 @@ if (mode === "still") {
     for (let attempt = 1; ; attempt++) {
       try {
         errors.length = 0;
-        await renderMedia({ ...common, outputLocation: file, codec: "h264", crf, pixelFormat: "yuv420p", colorSpace: "bt709", imageFormat: "jpeg", jpegQuality: 95, muted: true, scale, ffmpegOverride,
+        await renderMedia({ ...common, outputLocation: file, codec: "h264", crf, pixelFormat: "yuv420p", colorSpace: "bt709", muted: true, scale, ...(png ? { imageFormat: "png" } : { imageFormat: "jpeg", jpegQuality: 95, ffmpegOverride }),
           concurrency: Number(process.env.CONC || (attempt === 1 ? TABS : 1)), frameRange: [a, b],
           onProgress: ({ renderedFrames }) => console.log(`Rendered ${doneBefore + renderedFrames}/${frames}`) });
         if (count(file) !== b - a + 1) throw new Error(`part has ${count(file)} of ${b - a + 1} frames`);
@@ -126,7 +165,7 @@ if (mode === "still") {
   const r = spawnSync("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", path.resolve(out)], { stdio: "inherit" });
   if (r.status !== 0 || count(out) !== frames) { console.log(`joining failed (${count(out)} of ${frames} frames)`); process.exit(1); }
   fs.rmSync(partDir, { recursive: true, force: true });
-  if (!colourFixed) console.log("NOTE: the colour step of the renderer has changed; check the colours of this file against a still");
+  if (!png && !colourFixed) console.log("NOTE: the colour step of the renderer has changed; check the colours of this file against a still");
 }
 fs.rmSync(bundleDir, { recursive: true, force: true });
 fs.rmSync(pub, { recursive: true, force: true });

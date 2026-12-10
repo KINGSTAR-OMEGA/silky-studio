@@ -29,10 +29,14 @@ const LIVE_PRESETS: typeof PRESETS = [
   { id: "frame", name: "Test frame", sub: "one picture of the playhead · about 15 s", cfg: { mode: "frame", scale: 1, label: "frame" } },
   { id: "draft", name: "Draft", sub: "half size · smaller file, only a little faster", cfg: { mode: "video", scale: 0.5, crf: 22, label: "draft" } },
   { id: "full", name: "Full quality", sub: "the final video · your sound included", cfg: { mode: "video", scale: 1, crf: 17, label: "full" } },
+  { id: "2k", name: "2K", sub: "drawn 1.33× bigger · slower, bigger file", cfg: { mode: "video", scale: 4 / 3, crf: 17, label: "2k" } },
+  { id: "4k", name: "4K", sub: "drawn twice as wide and tall · slowest, biggest file", cfg: { mode: "video", scale: 2, crf: 17, label: "4k" } },
 ];
 /** measured on this PC 2026-12-04 with the 3D cartoon sample (264 frames): one test frame 12 s; a video: ~8 s of preparing and
  *  mixing, then 1.32 s per frame at full size and ~1.2 s at half size (the 3D scene is the cost, not the pixels). Heavier videos take longer. */
 const LIVE_FRAME = 12, LIVE_SETUP = 8, livePerFrame = (scale: number) => 1.05 + 0.3 * scale;
+/** the low figure: a flat video (shapes, text, screenshots) timed on a Mac 2026-12-08: about 0.06 s a frame at full size, 0.11 s at 4K */
+const flatPerFrame = (scale: number) => 0.045 + 0.016 * scale * scale;
 const KEY = "silky.render";
 
 /** rough guess: seconds per frame measured on this PC (draft with blur ~0.9 s, 1080p with blur ~2.2 s); the no-blur figure is an UNMEASURED guess */
@@ -57,10 +61,13 @@ export const RenderDialog: React.FC<{ onClose: () => void; onStart: (o: RenderOp
   const from = Math.max(0, Math.min(c.from, dur - 0.1)), to = Math.max(from + 0.1, Math.min(c.to || dur, dur));
   const secs = c.range && c.mode === "video" ? to - from : dur;
   const frames = Math.round(secs * fps);
-  const sizes = pic ? [0.25, 0.5, 1].map((k) => ({ scale: k, name: k === 1 ? "Full" : k === 0.5 ? "Half" : "Quarter", dim: `${Math.round(pic.width * k)} × ${Math.round(pic.height * k)}` })) : SIZES;
-  const scale = pic ? ([0.25, 0.5, 1].includes(c.scale) ? c.scale : 1) : c.scale;
+  // a live video is drawn from code, so it can also be drawn BIGGER than itself (a finished picture can not)
+  const bigOk = (k: number) => !!pic && [pic.width, pic.height].every((n) => Math.abs((n * k) / 2 - Math.round((n * k) / 2)) < 1e-6);
+  const sizeName = (k: number) => { if (k <= 1) return k === 1 ? "Full" : k === 0.5 ? "Half" : "Quarter"; const short = Math.round(Math.min(pic!.width, pic!.height) * k); return short >= 2160 ? "4K" : short >= 1440 ? "2K" : k === 2 ? "2×" : "1.33×"; };
+  const sizes = pic ? (live ? [0.25, 0.5, 1, 4 / 3, 2].filter((k) => k <= 1 || bigOk(k)) : [0.25, 0.5, 1]).map((k) => ({ scale: k, name: sizeName(k), dim: `${Math.round(pic.width * k)} × ${Math.round(pic.height * k)}` })) : SIZES;
+  const scale = pic ? (sizes.some((s) => s.scale === c.scale) ? c.scale : 1) : c.scale;
   const size = sizes.find((s) => s.scale === scale) ?? sizes[2];
-  const presets = live ? LIVE_PRESETS : pic ? VIDEO_PRESETS : PRESETS;
+  const presets = live ? LIVE_PRESETS.filter((p) => (p.id !== "2k" && p.id !== "4k") || sizes.some((s) => s.scale === p.cfg.scale && s.name === p.name)) : pic ? VIDEO_PRESETS : PRESETS;
   const presetOn = (p: (typeof PRESETS)[number]) => p.cfg.mode === c.mode && (c.mode === "frame" || (p.cfg.scale === scale && (pic ? true : p.cfg.blur === c.blur)));
   const copies = !!pic && !live && scale === 1 && !c.range; // the picture is only copied: no quality loss
   const quals = live ? QUAL.map((q) => (q.crf === 18 ? { ...q, crf: 17 } : q)) : QUAL; // live videos' "High" is 17, as the reels were made
@@ -93,7 +100,7 @@ export const RenderDialog: React.FC<{ onClose: () => void; onStart: (o: RenderOp
 
               <div className="rd-sub">Size</div>
               <div className="seg">{sizes.map((s) => <button key={s.scale} className={scale === s.scale ? "on" : ""} onClick={() => set({ scale: s.scale })} title={s.dim}>{s.name}</button>)}</div>
-              <small className="dimtxt">{size.dim}{!pic && c.scale === 2 ? " · about 4× the time of 1080p" : !pic && c.scale === 4 / 3 ? " · about 1.8× the time of 1080p" : ""}</small>
+              <small className="dimtxt">{size.dim}{live && scale > 1 ? " · slower to draw, bigger file" : ""}{!pic && c.scale === 2 ? " · about 4× the time of 1080p" : !pic && c.scale === 4 / 3 ? " · about 1.8× the time of 1080p" : ""}</small>
 
               {!pic && <label className="chk rd-blur"><input type="checkbox" checked={c.blur} onChange={(e) => set({ blur: e.target.checked })} /> Real motion blur <small>(smoother camera moves, a lot slower)</small></label>}
               {live && <p className="hint">The picture is drawn from the video's code now: this is the slow part. If you only changed sounds since the last render of the same size and quality, the drawn picture is used again and it is much faster.</p>}
@@ -119,13 +126,13 @@ export const RenderDialog: React.FC<{ onClose: () => void; onStart: (o: RenderOp
               <div className="rd-sum">
                 <b>{c.mode === "frame" ? "PNG picture" : `MP4 · H.264 · ${secs.toFixed(1)} s · ${frames} frames`}</b>
                 <span>{size.dim}{pic ? (c.mode === "video" ? (copies ? " · picture copied" : ` · ${quality}`) : "") : ` · ${c.blur ? "with" : "no"} motion blur${c.mode === "video" ? ` · ${quality}` : ""}`}</span>
-                <span className="rd-est">about <b>{human(live ? liveSecs : pic ? (c.mode === "frame" ? 2 : copies ? 20 + (secs > 30 ? secs * 0.95 : 0) : 20 + secs * scale) : estimate(c, frames))}</b> <small>(rough guess{pic || c.blur ? " from earlier runs on this PC" : ", the no-blur speed is not measured yet"})</small></span>
+                <span className="rd-est">about <b>{live && c.mode === "video" ? `${human(LIVE_SETUP + frames * flatPerFrame(scale))} to ` : ""}{human(live ? liveSecs : pic ? (c.mode === "frame" ? 2 : copies ? 20 + (secs > 30 ? secs * 0.95 : 0) : 20 + secs * scale) : estimate(c, frames))}</b> <small>(rough guess{live ? ": a flat video is near the first figure, a heavy 3D video near the second" : pic || c.blur ? " from earlier runs on this PC" : ", the no-blur speed is not measured yet"})</small></span>
               </div>
             </div>
           </div>
         </div>
         <div className="rd-foot">
-          <small className="dimtxt">Files go to <code>longform/pilot/out</code>. Only one render runs at a time; you can keep editing meanwhile.</small>
+          <small className="dimtxt">Files go to the <code>out</code> folder inside Silky Studio. Only one render runs at a time; you can keep editing meanwhile.</small>
           <span className="sp" />
           <button className="chip" onClick={onClose}>Cancel</button>
           <button className="chip accent big" onClick={go}>{c.mode === "frame" ? "Render this frame" : "Start render"}</button>

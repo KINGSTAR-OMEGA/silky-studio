@@ -27,7 +27,8 @@ live/_*/               shared code (not videos); _toon = the cartoon-3D engine
 - Use only files under `public/live/<id>/` or `public/live/_*/` (the render copies just those).
 
 ## Watch, then render
-- Preview: **Fast preview** (fewer pixels, lighter shadows and glow, smoother) or **Full sharpness** (the render's pixels).
+- Preview: while it plays it is drawn fast (fewer pixels, lighter shadows and glow). When it stands still, the frame is drawn
+  again like the render (4K, fitted to the preview box) and shown after a moment: "Sharp picture" above the video.
 - Render… in Silky Studio makes the final file: silent picture (cached, `out/_live_cache/`) + the sound as set in the
   editor. If only sounds changed, the cached picture is used again.
 - Without the editor: `node editor/render_live.mjs video|still <id> <out>`.
