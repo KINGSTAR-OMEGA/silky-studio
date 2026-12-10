@@ -141,8 +141,12 @@ Then open http://127.0.0.1:5180. On a Mac first run `export PATH="$(brew --prefi
 
 ## What was tried
 - **Mac:** the app was built and used on one Apple-chip Mac with macOS 27: start, second click, Quit, and a click while
-  the studio was already running (closing the window with its red button was not tried with the app). The libraries
-  part was done on that Mac earlier, not again from this page. Intel Macs: not tried.
+  the studio was already running (closing the window with its red button was not tried with the app). Intel Macs: not
+  tried.
+- **Mac, fresh clone (2026-12-10):** on the same Mac, a new clone from GitHub went through steps 2 and 3 with no errors:
+  the libraries (`npm ci`, `uv venv`, pip), the `--test` check, the editor with the sample video open (no errors in the
+  page), the sharp picture on pause, a Full quality render (1080 × 1920, 264 frames, AAC sound) and `app/mac/build.sh`
+  into a test folder. That built app was not opened.
 - **Windows:** the editor and its launcher come from a Windows computer. The shortcut commands in step 3 and the checks
   written here have **not** been run on Windows.
 - **Linux:** not tried.

@@ -7,6 +7,7 @@ __pycache__/
 *.log
 .venv/
 .built-by-make_public_copy
+.DS_Store
 
 # your own media stays on your computer: only the example's and the starter files are tracked
 public/*
