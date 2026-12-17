@@ -1,16 +1,62 @@
+<p align="center">
+  <img src="app/brand/logo.svg" alt="Silky Studio logo" width="120">
+</p>
+
 # Silky Studio
 
-An editor for videos that are written as code (built on [Remotion](https://www.remotion.dev)). Watch a video play without
-rendering it, place and adjust every sound on a timeline, then render once at the end.
+**Sound design for videos made with code.** Watch your [Remotion](https://www.remotion.dev) video play live, put every
+sound on a timeline, and render once at the end. Free and open source (MIT).
 
-- **Live videos:** a folder in `live/` appears in the editor by itself and plays straight from its code.
-- **Sound:** every sound is its own clip: move it, set volume, speed and left / right, mute, group, replace.
+<!-- DEMO: when the demo GIF is ready, put it here, for example: ![Silky Studio demo](docs/demo.gif) -->
+<!-- BADGES: add the CI badge only after the check on GitHub is green:
+[![check](https://github.com/KINGSTAR-OMEGA/silky-studio/actions/workflows/check.yml/badge.svg)](https://github.com/KINGSTAR-OMEGA/silky-studio/actions/workflows/check.yml) -->
+
+## Why
+A video made from code, by hand or with an AI assistant such as Claude Code, comes out silent. Adding sound by guessing
+times and rendering again and again is slow, and the live preview looks soft. Silky Studio puts the sound on a timeline
+you can see, next to a live preview, so you place a sound where you see the picture event.
+
+## What you get
+- **Sound on a timeline:** every sound is its own clip. Move it, set volume, speed and left / right, mute, group, replace.
+- **Live preview:** a video folder in `live/` appears in the editor by itself and plays straight from its code, with no render.
+- **Sharp frame on pause:** pause and the editor draws the real, sharp frame.
+- **Render once:** up to 4K, with test frames, part renders and a list of finished files.
+- **Your own sounds:** import files or browse any folder, listen, star the ones you like. Starter sounds are made by
+  code and free to use.
 - **Screen-style videos:** windows on a board with a 3D camera, a frame editor and a graph editor.
-- **Render:** from the editor, with test frames, part renders and a list of finished files.
 
-**Installing it as an app (Windows or Mac), for a person or an AI assistant: follow [INSTALL.md](INSTALL.md).**
+## Try it (Mac, about 5 minutes)
+```
+brew install git node@22 ffmpeg uv
+git clone https://github.com/KINGSTAR-OMEGA/silky-studio.git
+cd silky-studio
+export PATH="$(brew --prefix node@22)/bin:$PATH"
+npm install
+uv venv --managed-python --python 3.12 --seed .venv
+.venv/bin/python -m pip install -r libraries/python-requirements.txt
+npm run editor
+```
+Then open http://127.0.0.1:5180. The first start opens a short example, a 9 second cartoon test: press Space to play it.
+For the Dock app, the Windows steps, and what each check should print, follow [INSTALL.md](INSTALL.md).
 
-On a Mac, skip the next three parts and follow [On a Mac](#on-a-mac).
+## Where it stands
+Early (version 0.1). What is tested, and what is not:
+- **Apple-chip Macs (macOS 26 and 27):** installed from a fresh download and run.
+- **Windows:** the author built it on Windows, and the automatic check on GitHub installs it on a clean Windows machine and starts the editor on every push (passing). Not tried by hand yet: the desktop shortcut and a full render.
+- **Intel Macs and Linux:** not tried.
+
+That is the best way to help: try it on your computer and [tell us what happened](https://github.com/KINGSTAR-OMEGA/silky-studio/issues/new/choose).
+
+## Help make it better
+Silky Studio is open source and welcomes bug reports, ideas, fixes, and testing on Windows, Intel Macs or Linux.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md); the "Help wanted" list has good first jobs.
+
+## Built with
+[Remotion](https://www.remotion.dev), React, Vite and Python. Built with Claude Code.
+
+---
+
+# Details
 
 ## Requirements (Windows)
 | Program | Version it was built with |
@@ -89,7 +135,7 @@ See [live/README.md](live/README.md). A new video is written as code; the editor
 ## Good to know
 - A newly opened editor window shows the live video that was built or changed since you last picked a project yourself;
   otherwise it shows the one you had open. A reload never switches.
-- Built on Windows. Also works on a Mac (tried on one Apple-chip Mac with macOS 26; Intel Macs have not been tried).
+- Built on Windows. Also works on a Mac (tried on Apple-chip Macs with macOS 26 and 27; Intel Macs have not been tried).
   Linux has not been tried.
 - **A Mac renders live videos with one tab.** With two, some single frames came out broken (the top of the picture
   repeated down the screen); with one tab a test render had none. If you ever see it, delete the folder
