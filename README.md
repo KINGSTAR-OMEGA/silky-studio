@@ -4,21 +4,23 @@
 
 # Silky Studio
 
-**Sound design for videos made with code.** Watch your [Remotion](https://www.remotion.dev) video play live, put every
-sound on a timeline, and render once at the end. Free and open source (MIT).
+**Watch the video Claude Code builds, live, before you render.** Silky Studio plays a [Remotion](https://www.remotion.dev)
+video straight from its code, so you can check it, tweak it and change its sounds as it plays, then render once, in the
+format you choose. Free and open source (MIT).
 
 <!-- DEMO: when the demo GIF is ready, put it here, for example: ![Silky Studio demo](docs/demo.gif) -->
 <!-- BADGES: add the CI badge only after the check on GitHub is green:
 [![check](https://github.com/KINGSTAR-OMEGA/silky-studio/actions/workflows/check.yml/badge.svg)](https://github.com/KINGSTAR-OMEGA/silky-studio/actions/workflows/check.yml) -->
 
 ## Why
-A video made from code, by hand or with an AI assistant such as Claude Code, comes out silent. Adding sound by guessing
-times and rendering again and again is slow, and the live preview looks soft. Silky Studio puts the sound on a timeline
-you can see, next to a live preview, so you place a sound where you see the picture event.
+A video made from code, by hand or with an AI assistant such as Claude Code, can only be seen after a render, and
+rendering again and again just to check one change is slow. Silky Studio shows the video live while it is built, so you
+watch it as it grows, tweak it, and put every sound on a timeline next to the picture. When it looks and sounds right,
+you render once, in the size and quality you want.
 
 ## What you get
-- **Sound on a timeline:** every sound is its own clip. Move it, set volume, speed and left / right, mute, group, replace.
 - **Live preview:** a video folder in `live/` appears in the editor by itself and plays straight from its code, with no render.
+- **Sound on a timeline:** every sound is its own clip. Move it, set volume, speed and left / right, mute, group, replace.
 - **Sharp frame on pause:** pause and the editor draws the real, sharp frame.
 - **Render once:** up to 4K, with test frames, part renders and a list of finished files.
 - **Your own sounds:** import files or browse any folder, listen, star the ones you like. Starter sounds are made by
@@ -42,7 +44,7 @@ For the Dock app, the Windows steps, and what each check should print, follow [I
 ## Where it stands
 Early (version 0.1). What is tested, and what is not:
 - **Apple-chip Macs (macOS 26 and 27):** installed from a fresh download and run.
-- **Windows:** the author built it on Windows, and the automatic check on GitHub installs it on a clean Windows machine and starts the editor on every push (passing). Not tried by hand yet: the desktop shortcut and a full render.
+- **Windows:** the author has run it on Windows and it works, and the automatic check on GitHub installs it on a clean Windows machine and starts the editor on every push (passing).
 - **Intel Macs and Linux:** not tried.
 
 That is the best way to help: try it on your computer and [tell us what happened](https://github.com/KINGSTAR-OMEGA/silky-studio/issues/new/choose).
